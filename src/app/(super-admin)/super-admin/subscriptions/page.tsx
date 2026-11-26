@@ -150,10 +150,10 @@ export default function SuperAdminSubscriptionsPage() {
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
             <CreditCard className="w-5 h-5 text-teal-700" />
-            <span>Store Subscriptions &amp; Lifecycle Registry</span>
+            <span>Store Plans &amp; Renewals</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Monitor active Razorpay mandates, one-time orders, trial expiries, grace windows &amp; manual enterprise grants.
+            Track auto-renewing plans, one-time payments, free trials ending soon, grace periods &amp; manual plan grants.
           </p>
         </div>
 
@@ -163,7 +163,7 @@ export default function SuperAdminSubscriptionsPage() {
             onClick={() => setGrantOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" /> Assign / Grant Plan
+            <Plus className="w-3.5 h-3.5" /> Give / Assign Plan
           </button>
           <button
             type="button"
@@ -178,7 +178,7 @@ export default function SuperAdminSubscriptionsPage() {
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-          <div className="text-[11px] font-bold text-slate-500">Normalized Active MRR</div>
+          <div className="text-[11px] font-bold text-slate-500">Monthly Plan Income</div>
           <div className="text-xl font-extrabold text-teal-700 mt-1">{formatInr(summary?.mrr || 0)}</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
@@ -186,11 +186,11 @@ export default function SuperAdminSubscriptionsPage() {
           <div className="text-xl font-extrabold text-emerald-700 mt-1">{summary?.activePaid || 0}</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-          <div className="text-[11px] font-bold text-slate-500">Free Trialing</div>
+          <div className="text-[11px] font-bold text-slate-500">Free Trial</div>
           <div className="text-xl font-extrabold text-indigo-700 mt-1">{summary?.trialing || 0}</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-          <div className="text-[11px] font-bold text-slate-500">Grace / Past Due</div>
+          <div className="text-[11px] font-bold text-slate-500">Extra Payment Days</div>
           <div className="text-xl font-extrabold text-amber-700 mt-1">{summary?.gracePeriod || 0}</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
@@ -209,8 +209,8 @@ export default function SuperAdminSubscriptionsPage() {
           >
             <option value="all">All Statuses</option>
             <option value="active">Active</option>
-            <option value="trialing">Trialing</option>
-            <option value="grace_period">Grace Period</option>
+            <option value="trialing">Free Trial</option>
+            <option value="grace_period">Extra Payment Days</option>
             <option value="cancelled">Cancelled</option>
             <option value="expired">Expired</option>
           </select>
@@ -220,10 +220,10 @@ export default function SuperAdminSubscriptionsPage() {
             onChange={(e) => setModeFilter(e.target.value)}
             className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-slate-50"
           >
-            <option value="all">All Billing Modes</option>
+            <option value="all">All Payment Types</option>
             <option value="razorpay_subscription">Razorpay Auto-Renew</option>
-            <option value="razorpay_order">Razorpay One-Time Order</option>
-            <option value="manual_grant">Manual / Enterprise Grant</option>
+            <option value="razorpay_order">Razorpay One-Time Pay</option>
+            <option value="manual_grant">Added by CEO / Admin</option>
           </select>
         </div>
 
@@ -251,11 +251,11 @@ export default function SuperAdminSubscriptionsPage() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-                  <th className="py-3 px-4">Store Tenant</th>
+                  <th className="py-3 px-4">Pharmacy Store</th>
                   <th className="py-3 px-3">Plan &amp; Price</th>
                   <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3">Billing Mode / Razorpay ID</th>
-                  <th className="py-3 px-3">Current Period End</th>
+                  <th className="py-3 px-3">Payment Type / ID</th>
+                  <th className="py-3 px-3">Ends On</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
@@ -397,7 +397,7 @@ export default function SuperAdminSubscriptionsPage() {
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Audit Notes</label>
+                <label className="block font-bold text-slate-700 mb-1">Notes</label>
                 <input
                   type="text"
                   value={grantNotes}

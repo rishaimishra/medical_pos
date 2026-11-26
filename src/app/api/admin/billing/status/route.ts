@@ -86,8 +86,11 @@ export async function GET(req: NextRequest) {
         include: { plan: { select: { priceInr: true, code: true, name: true } } },
       }),
       prisma.subscriptionPlan.findMany({
-        where: { isActive: true, isPublic: true },
-        orderBy: [{ sortOrder: "asc" }, { priceInr: "asc" }],
+        where: {
+          isActive: true,
+          OR: [{ isPublic: true }, { code: "FREE_TRIAL" }],
+        },
+        orderBy: [{ sortOrder: "asc" }, { priceInr: "asc" }, { id: "asc" }],
       }),
       prisma.subscriptionPayment.findMany({
         where: { storeId },
@@ -144,6 +147,7 @@ export async function GET(req: NextRequest) {
         key: q.key,
         label: q.label,
         unit: q.unit,
+        description: q.description,
         used,
         limit,
         percent,
@@ -236,6 +240,7 @@ export async function GET(req: NextRequest) {
         createdAt: pay.createdAt,
       })),
       featureRegistry: SAAS_FEATURE_REGISTRY,
+      quotaRegistry: QUOTA_RESOURCE_REGISTRY,
       razorpayConfigured: Boolean(effRazorpay.keyId && effRazorpay.keySecret),
       razorpayKeyId: effRazorpay.keyId || null,
     });

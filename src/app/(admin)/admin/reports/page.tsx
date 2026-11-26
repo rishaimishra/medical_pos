@@ -119,7 +119,7 @@ export default function ReportsPage() {
           setBranches(list);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   // Fetch Analytics
@@ -277,10 +277,10 @@ export default function ReportsPage() {
           </div>
           <div>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-              Reports, Business Intelligence &amp; Compliance
+              Reports, Profit &amp; GST Summary
             </h1>
             <p className="text-xs text-slate-500 font-medium">
-              Sales performance analytics, COGS profit engine, dead-stock audit, Schedule H/H1 registers &amp; GSTR
+              Sales charts, actual profit (after purchase cost), unsold stock check, Schedule H/H1 register &amp; GST reports
             </p>
           </div>
         </div>
@@ -307,140 +307,140 @@ export default function ReportsPage() {
 
           {/* Export Buttons depending on active tab */}
           <FeatureGate feature="excelAndCsvExports" mode="disable">
-          <div className="flex flex-wrap items-center gap-2">
-          {activeTab === "sales_summary" && isAdmin && (
-            <>
-              <button
-                onClick={() => {
-                  const p = new URLSearchParams();
-                  if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
-                  if (startDate) p.set("startDate", startDate);
-                  if (endDate) p.set("endDate", endDate);
-                  p.set("format", "csv");
-                  window.open(`/api/admin/reports/sales-summary/export?${p.toString()}`, "_blank");
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold transition shadow-2xs"
-              >
-                <Download className="h-3.5 w-3.5 text-slate-500" />
-                Export CSV
-              </button>
-              <button
-                onClick={() => {
-                  const p = new URLSearchParams();
-                  if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
-                  if (startDate) p.set("startDate", startDate);
-                  if (endDate) p.set("endDate", endDate);
-                  p.set("format", "xlsx");
-                  window.open(`/api/admin/reports/sales-summary/export?${p.toString()}`, "_blank");
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-2xs"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-                Export Excel (.xlsx)
-              </button>
-            </>
-          )}
+            <div className="flex flex-wrap items-center gap-2">
+              {activeTab === "sales_summary" && isAdmin && (
+                <>
+                  <button
+                    onClick={() => {
+                      const p = new URLSearchParams();
+                      if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
+                      if (startDate) p.set("startDate", startDate);
+                      if (endDate) p.set("endDate", endDate);
+                      p.set("format", "csv");
+                      window.open(`/api/admin/reports/sales-summary/export?${p.toString()}`, "_blank");
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold transition shadow-2xs"
+                  >
+                    <Download className="h-3.5 w-3.5 text-slate-500" />
+                    Export CSV
+                  </button>
+                  <button
+                    onClick={() => {
+                      const p = new URLSearchParams();
+                      if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
+                      if (startDate) p.set("startDate", startDate);
+                      if (endDate) p.set("endDate", endDate);
+                      p.set("format", "xlsx");
+                      window.open(`/api/admin/reports/sales-summary/export?${p.toString()}`, "_blank");
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-2xs"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
+                    Export Excel (.xlsx)
+                  </button>
+                </>
+              )}
 
-          {activeTab === "deadstock" && (
-            <>
-              <button
-                onClick={() => {
-                  const p = new URLSearchParams();
-                  p.set("thresholdDays", String(deadStockThreshold));
-                  if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
-                  if (deadStockSearch.trim()) p.set("search", deadStockSearch.trim());
-                  window.open(`/api/admin/reports/dead-stock/export?${p.toString()}`, "_blank");
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold transition shadow-2xs"
-              >
-                <Download className="h-3.5 w-3.5 text-slate-500" />
-                Export CSV
-              </button>
-              <button
-                onClick={() => {
-                  const p = new URLSearchParams();
-                  p.set("thresholdDays", String(deadStockThreshold));
-                  if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
-                  if (deadStockSearch.trim()) p.set("search", deadStockSearch.trim());
-                  p.set("format", "xlsx");
-                  window.open(`/api/admin/reports/dead-stock/export?${p.toString()}`, "_blank");
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-2xs"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-                Export Excel (.xlsx)
-              </button>
-            </>
-          )}
+              {activeTab === "deadstock" && (
+                <>
+                  <button
+                    onClick={() => {
+                      const p = new URLSearchParams();
+                      p.set("thresholdDays", String(deadStockThreshold));
+                      if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
+                      if (deadStockSearch.trim()) p.set("search", deadStockSearch.trim());
+                      window.open(`/api/admin/reports/dead-stock/export?${p.toString()}`, "_blank");
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold transition shadow-2xs"
+                  >
+                    <Download className="h-3.5 w-3.5 text-slate-500" />
+                    Export CSV
+                  </button>
+                  <button
+                    onClick={() => {
+                      const p = new URLSearchParams();
+                      p.set("thresholdDays", String(deadStockThreshold));
+                      if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
+                      if (deadStockSearch.trim()) p.set("search", deadStockSearch.trim());
+                      p.set("format", "xlsx");
+                      window.open(`/api/admin/reports/dead-stock/export?${p.toString()}`, "_blank");
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-2xs"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
+                    Export Excel (.xlsx)
+                  </button>
+                </>
+              )}
 
-          {activeTab === "schedule" && (
-            <>
-              <button
-                onClick={() => {
-                  const p = new URLSearchParams();
-                  if (scheduleTypeFilter !== "all") p.set("scheduleType", scheduleTypeFilter);
-                  if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
-                  if (startDate) p.set("startDate", startDate);
-                  if (endDate) p.set("endDate", endDate);
-                  if (scheduleSearch.trim()) p.set("search", scheduleSearch.trim());
-                  window.open(`/api/admin/reports/schedule-drugs/export?${p.toString()}`, "_blank");
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold transition shadow-2xs"
-              >
-                <Download className="h-3.5 w-3.5 text-slate-500" />
-                Export Form 35 CSV
-              </button>
-              <button
-                onClick={() => {
-                  const p = new URLSearchParams();
-                  if (scheduleTypeFilter !== "all") p.set("scheduleType", scheduleTypeFilter);
-                  if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
-                  if (startDate) p.set("startDate", startDate);
-                  if (endDate) p.set("endDate", endDate);
-                  if (scheduleSearch.trim()) p.set("search", scheduleSearch.trim());
-                  p.set("format", "xlsx");
-                  window.open(`/api/admin/reports/schedule-drugs/export?${p.toString()}`, "_blank");
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-2xs"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-                Export Excel (.xlsx)
-              </button>
-            </>
-          )}
+              {activeTab === "schedule" && (
+                <>
+                  <button
+                    onClick={() => {
+                      const p = new URLSearchParams();
+                      if (scheduleTypeFilter !== "all") p.set("scheduleType", scheduleTypeFilter);
+                      if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
+                      if (startDate) p.set("startDate", startDate);
+                      if (endDate) p.set("endDate", endDate);
+                      if (scheduleSearch.trim()) p.set("search", scheduleSearch.trim());
+                      window.open(`/api/admin/reports/schedule-drugs/export?${p.toString()}`, "_blank");
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold transition shadow-2xs"
+                  >
+                    <Download className="h-3.5 w-3.5 text-slate-500" />
+                    Export Form 35 CSV
+                  </button>
+                  <button
+                    onClick={() => {
+                      const p = new URLSearchParams();
+                      if (scheduleTypeFilter !== "all") p.set("scheduleType", scheduleTypeFilter);
+                      if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
+                      if (startDate) p.set("startDate", startDate);
+                      if (endDate) p.set("endDate", endDate);
+                      if (scheduleSearch.trim()) p.set("search", scheduleSearch.trim());
+                      p.set("format", "xlsx");
+                      window.open(`/api/admin/reports/schedule-drugs/export?${p.toString()}`, "_blank");
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-2xs"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
+                    Export Excel (.xlsx)
+                  </button>
+                </>
+              )}
 
-          {activeTab === "gst" && (
-            <>
-              <button
-                onClick={() => {
-                  const p = new URLSearchParams();
-                  if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
-                  if (startDate) p.set("startDate", startDate);
-                  if (endDate) p.set("endDate", endDate);
-                  window.open(`/api/admin/reports/gst/export?${p.toString()}`, "_blank");
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold transition shadow-2xs"
-              >
-                <Download className="h-3.5 w-3.5 text-slate-500" />
-                Export GSTR CSV
-              </button>
-              <button
-                onClick={() => {
-                  const p = new URLSearchParams();
-                  if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
-                  if (startDate) p.set("startDate", startDate);
-                  if (endDate) p.set("endDate", endDate);
-                  p.set("format", "xlsx");
-                  window.open(`/api/admin/reports/gst/export?${p.toString()}`, "_blank");
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-2xs"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-                Export Excel (.xlsx)
-              </button>
-            </>
-          )}
-          </div>
+              {activeTab === "gst" && (
+                <>
+                  <button
+                    onClick={() => {
+                      const p = new URLSearchParams();
+                      if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
+                      if (startDate) p.set("startDate", startDate);
+                      if (endDate) p.set("endDate", endDate);
+                      window.open(`/api/admin/reports/gst/export?${p.toString()}`, "_blank");
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold transition shadow-2xs"
+                  >
+                    <Download className="h-3.5 w-3.5 text-slate-500" />
+                    Export GSTR CSV
+                  </button>
+                  <button
+                    onClick={() => {
+                      const p = new URLSearchParams();
+                      if (selectedBranchId !== "all") p.set("branchId", selectedBranchId);
+                      if (startDate) p.set("startDate", startDate);
+                      if (endDate) p.set("endDate", endDate);
+                      p.set("format", "xlsx");
+                      window.open(`/api/admin/reports/gst/export?${p.toString()}`, "_blank");
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-2xs"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
+                    Export Excel (.xlsx)
+                  </button>
+                </>
+              )}
+            </div>
           </FeatureGate>
         </div>
       </div>
@@ -449,71 +449,65 @@ export default function ReportsPage() {
       <div className="flex border-b border-slate-200 gap-1 sm:gap-2 overflow-x-auto text-xs">
         <button
           onClick={() => setActiveTab("analytics")}
-          className={`flex items-center gap-2 px-3.5 py-2.5 font-bold border-b-2 whitespace-nowrap transition ${
-            activeTab === "analytics"
-              ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
+          className={`flex items-center gap-2 px-3.5 py-2.5 font-bold border-b-2 whitespace-nowrap transition ${activeTab === "analytics"
+            ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
+            : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
         >
           <TrendingUp className="h-4 w-4" />
-          Analytics &amp; BI (2.15.1)
+          Sales Charts &amp; Overview
         </button>
         {isAdmin && (
           <button
             onClick={() => setActiveTab("sales_summary")}
-            className={`flex items-center gap-2 px-3.5 py-2.5 font-bold border-b-2 whitespace-nowrap transition ${
-              activeTab === "sales_summary"
-                ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
+            className={`flex items-center gap-2 px-3.5 py-2.5 font-bold border-b-2 whitespace-nowrap transition ${activeTab === "sales_summary"
+              ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
           >
             <BarChart3 className="h-4 w-4" />
-            Admin Sales Summary (2.16.4)
+            12-Month Sales Summary
           </button>
         )}
         <button
           onClick={() => setActiveTab("pnl")}
-          className={`flex items-center gap-2 px-3.5 py-2.5 font-bold border-b-2 whitespace-nowrap transition ${
-            activeTab === "pnl"
-              ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
+          className={`flex items-center gap-2 px-3.5 py-2.5 font-bold border-b-2 whitespace-nowrap transition ${activeTab === "pnl"
+            ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
+            : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
         >
           <DollarSign className="h-4 w-4" />
-          Profit &amp; Loss Engine (2.15.2)
+          Profit &amp; Loss Statement
         </button>
         <button
           onClick={() => setActiveTab("deadstock")}
-          className={`flex items-center gap-2 px-3.5 py-2.5 font-bold border-b-2 whitespace-nowrap transition ${
-            activeTab === "deadstock"
-              ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
+          className={`flex items-center gap-2 px-3.5 py-2.5 font-bold border-b-2 whitespace-nowrap transition ${activeTab === "deadstock"
+            ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
+            : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
         >
           <AlertTriangle className="h-4 w-4" />
-          Dead Stock &amp; Aging (2.15.3)
+          Unsold (Dead) Stock
         </button>
         <button
           onClick={() => setActiveTab("schedule")}
-          className={`flex items-center gap-2 px-3.5 py-2.5 font-bold border-b-2 whitespace-nowrap transition ${
-            activeTab === "schedule"
-              ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
+          className={`flex items-center gap-2 px-3.5 py-2.5 font-bold border-b-2 whitespace-nowrap transition ${activeTab === "schedule"
+            ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
+            : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
         >
           <ShieldCheck className="h-4 w-4" />
-          Schedule H / H1 Register (2.14.1)
+          Schedule H / H1 Register
         </button>
         <button
           onClick={() => setActiveTab("gst")}
-          className={`flex items-center gap-2 px-3.5 py-2.5 font-bold border-b-2 whitespace-nowrap transition ${
-            activeTab === "gst"
-              ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
+          className={`flex items-center gap-2 px-3.5 py-2.5 font-bold border-b-2 whitespace-nowrap transition ${activeTab === "gst"
+            ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
+            : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
         >
           <FileCheck2 className="h-4 w-4" />
-          GST Reports (GSTR-1 &amp; 3B) (2.14.2)
+          GST Reports (GSTR-1 &amp; 3B)
         </button>
       </div>
 
@@ -533,19 +527,18 @@ export default function ReportsPage() {
                   setStartDate(rangeDates.start);
                   setEndDate(rangeDates.end);
                 }}
-                className={`px-2.5 py-1 rounded-md font-semibold capitalize transition ${
-                  datePreset === preset
-                    ? "bg-teal-600 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
+                className={`px-2.5 py-1 rounded-md font-semibold capitalize transition ${datePreset === preset
+                  ? "bg-teal-600 text-white"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
               >
                 {preset === "today"
                   ? "Today"
                   : preset === "week"
-                  ? "Last 7 Days"
-                  : preset === "month"
-                  ? "This Month"
-                  : "This Year"}
+                    ? "Last 7 Days"
+                    : preset === "month"
+                      ? "This Month"
+                      : "This Year"}
               </button>
             ))}
           </div>
@@ -582,18 +575,18 @@ export default function ReportsPage() {
           {/* Summary KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Gross Sales Turnover</span>
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Sales (Before Returns)</span>
               <p className="text-2xl font-black text-slate-900 mt-1">
                 ₹{Number(analyticsData?.summary?.grossSales || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </p>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Invoices: {analyticsData?.summary?.totalInvoices || 0} • Avg: ₹
+                Bills: {analyticsData?.summary?.totalInvoices || 0} • Avg Bill: ₹
                 {Number(analyticsData?.summary?.averageTicketSize || 0).toFixed(2)}
               </p>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Net Realized Revenue</span>
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Net Sales (After Returns)</span>
               <p className="text-2xl font-black text-teal-700 mt-1">
                 ₹{Number(analyticsData?.summary?.netRevenue || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </p>
@@ -603,11 +596,11 @@ export default function ReportsPage() {
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Cost of Goods (COGS)</span>
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Purchase Cost of Sold Stock</span>
               <p className="text-2xl font-black text-rose-700 mt-1">
                 ₹{Number(analyticsData?.summary?.cogs || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Batch acquisition cost of sold items</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">What you paid suppliers for sold items</p>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
@@ -626,8 +619,8 @@ export default function ReportsPage() {
             <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
-                  <h3 className="font-bold text-slate-900 text-sm">Sales &amp; Revenue Trend</h3>
-                  <p className="text-[11px] text-slate-500">Chronological distribution across selected timeframe</p>
+                  <h3 className="font-bold text-slate-900 text-sm">Sales Trend</h3>
+                  <p className="text-[11px] text-slate-500">Day-by-day sales in your selected dates</p>
                 </div>
                 <span className="text-xs font-bold text-teal-700">
                   Total: ₹{Number(analyticsData.summary.grossSales).toLocaleString("en-IN")}
@@ -665,8 +658,8 @@ export default function ReportsPage() {
             <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
-                  <h3 className="font-bold text-slate-900 text-sm">Top 10 Revenue-Generating Medicines</h3>
-                  <p className="text-[11px] text-slate-500">Highest gross sales value contributors</p>
+                  <h3 className="font-bold text-slate-900 text-sm">Top 10 Best-Selling Medicines</h3>
+                  <p className="text-[11px] text-slate-500">Medicines bringing in the highest sales</p>
                 </div>
                 <ShoppingBag className="h-4 w-4 text-slate-400" />
               </div>
@@ -731,15 +724,14 @@ export default function ReportsPage() {
                     <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                       <div
                         style={{ width: `${Math.min(100, p.sharePercent)}%` }}
-                        className={`h-full rounded-full ${
-                          p.mode === "CASH"
-                            ? "bg-emerald-500"
-                            : p.mode === "UPI"
+                        className={`h-full rounded-full ${p.mode === "CASH"
+                          ? "bg-emerald-500"
+                          : p.mode === "UPI"
                             ? "bg-teal-500"
                             : p.mode === "CARD"
-                            ? "bg-indigo-500"
-                            : "bg-amber-500"
-                        }`}
+                              ? "bg-indigo-500"
+                              : "bg-amber-500"
+                          }`}
                       />
                     </div>
                   </div>
@@ -759,18 +751,17 @@ export default function ReportsPage() {
             <div className="flex items-center justify-between pb-4 border-b border-slate-200">
               <div>
                 <h3 className="font-black text-slate-900 text-lg tracking-tight">
-                  Retail Pharmacy Profit &amp; Loss Statement
+                  Shop Profit &amp; Loss Statement
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Accurate COGS margin and operational overhead netting
+                  Profit after deducting medicine purchase cost and shop expenses
                 </p>
               </div>
               <span
-                className={`px-3 py-1 rounded-full text-xs font-black uppercase ${
-                  pnlData?.statement?.status === "profitable"
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-rose-100 text-rose-800"
-                }`}
+                className={`px-3 py-1 rounded-full text-xs font-black uppercase ${pnlData?.statement?.status === "profitable"
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-rose-100 text-rose-800"
+                  }`}
               >
                 {pnlData?.statement?.status === "profitable" ? "Profitable Business" : "Loss Incident"}
               </span>
@@ -846,11 +837,10 @@ export default function ReportsPage() {
 
               {/* Net Profit */}
               <div
-                className={`flex justify-between py-4 px-3 rounded-xl font-black text-base border-t-2 ${
-                  pnlData?.statement?.netProfit >= 0
-                    ? "bg-emerald-100 text-emerald-950 border-emerald-400"
-                    : "bg-rose-100 text-rose-950 border-rose-400"
-                }`}
+                className={`flex justify-between py-4 px-3 rounded-xl font-black text-base border-t-2 ${pnlData?.statement?.netProfit >= 0
+                  ? "bg-emerald-100 text-emerald-950 border-emerald-400"
+                  : "bg-rose-100 text-rose-950 border-rose-400"
+                  }`}
               >
                 <span>NET OPERATING PROFIT / (LOSS)</span>
                 <span>
@@ -895,17 +885,16 @@ export default function ReportsPage() {
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Aging Threshold</span>
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Unsold For</span>
               <div className="flex gap-1 mt-2">
                 {[60, 90, 180, 365].map((days) => (
                   <button
                     key={days}
                     onClick={() => setDeadStockThreshold(days)}
-                    className={`px-2 py-1 rounded text-xs font-bold transition ${
-                      deadStockThreshold === days
-                        ? "bg-teal-600 text-white"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                    }`}
+                    className={`px-2 py-1 rounded text-xs font-bold transition ${deadStockThreshold === days
+                      ? "bg-teal-600 text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
                   >
                     {days}D
                   </button>
@@ -948,9 +937,9 @@ export default function ReportsPage() {
                     <th className="py-3 px-3">Batch #</th>
                     <th className="py-3 px-3 text-right">Stock Qty</th>
                     <th className="py-3 px-3 text-right">Cost (₹)</th>
-                    <th className="py-3 px-3 text-right">Blocked Capital</th>
+                    <th className="py-3 px-3 text-right">Money Stuck</th>
                     <th className="py-3 px-3">Expiry Date</th>
-                    <th className="py-3 px-4 text-center">Aging Status</th>
+                    <th className="py-3 px-4 text-center">Unsold Duration</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
@@ -958,7 +947,7 @@ export default function ReportsPage() {
                     <tr>
                       <td colSpan={9} className="py-12 text-center text-slate-400">
                         <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-teal-600" />
-                        Scanning unsold inventory...
+                        Checking unsold medicines...
                       </td>
                     </tr>
                   ) : deadStockData?.records?.length === 0 ? (
@@ -990,13 +979,12 @@ export default function ReportsPage() {
                         </td>
                         <td className="py-2.5 px-4 text-center">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                              b.daysSinceLastSale >= 180
-                                ? "bg-rose-100 text-rose-800"
-                                : b.daysSinceLastSale >= 90
+                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${b.daysSinceLastSale >= 180
+                              ? "bg-rose-100 text-rose-800"
+                              : b.daysSinceLastSale >= 90
                                 ? "bg-amber-100 text-amber-800"
                                 : "bg-blue-100 text-blue-800"
-                            }`}
+                              }`}
                           >
                             {b.agingCategory}
                           </span>
@@ -1027,7 +1015,7 @@ export default function ReportsPage() {
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Units Dispensed</span>
               <p className="text-2xl font-black text-teal-700 mt-1">{scheduleData?.summary?.totalQuantity || 0}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Audit-tracked units</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Total units recorded</p>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
@@ -1102,7 +1090,7 @@ export default function ReportsPage() {
                     <tr>
                       <td colSpan={9} className="py-12 text-center text-slate-400">
                         <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-teal-600" />
-                        Loading compliance drug audit records...
+                        Loading Schedule H/H1 records...
                       </td>
                     </tr>
                   ) : scheduleData?.records?.length === 0 ? (
@@ -1135,11 +1123,10 @@ export default function ReportsPage() {
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                              r.medicine.scheduleType === "schedule_h1"
-                                ? "bg-rose-100 text-rose-800"
-                                : "bg-indigo-100 text-indigo-800"
-                            }`}
+                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${r.medicine.scheduleType === "schedule_h1"
+                              ? "bg-rose-100 text-rose-800"
+                              : "bg-indigo-100 text-indigo-800"
+                              }`}
                           >
                             {r.medicine.scheduleType}
                           </span>
@@ -1172,11 +1159,11 @@ export default function ReportsPage() {
           {/* Summary KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Taxable Turnover</span>
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Sales (Before GST)</span>
               <p className="text-2xl font-black text-slate-900 mt-1">
                 ₹{Number(gstData?.gstr1?.summary?.totalTaxableValue || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Outward taxable base</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Sales amount before tax</p>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
@@ -1213,8 +1200,8 @@ export default function ReportsPage() {
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">GSTR-1 HSN-Wise Outward Supplies Summary</h3>
-                <p className="text-[11px] text-slate-500">Government GST portal filing format</p>
+                <h3 className="font-bold text-slate-900 text-sm">GSTR-1 Sales Summary by HSN Code</h3>
+                <p className="text-[11px] text-slate-500">Ready for Government GST portal filing</p>
               </div>
               <span className="text-xs font-bold text-slate-500">
                 HSN Codes: {gstData?.gstr1?.hsnBreakdown?.length || 0}
@@ -1228,7 +1215,7 @@ export default function ReportsPage() {
                     <th className="py-2.5 px-3">HSN Code</th>
                     <th className="py-2.5 px-3">Description</th>
                     <th className="py-2.5 px-3 text-right">Qty</th>
-                    <th className="py-2.5 px-3 text-right">Taxable Value (₹)</th>
+                    <th className="py-2.5 px-3 text-right">Amount Before GST (₹)</th>
                     <th className="py-2.5 px-3 text-right">CGST (₹)</th>
                     <th className="py-2.5 px-3 text-right">SGST (₹)</th>
                     <th className="py-2.5 px-3 text-right">Total Tax (₹)</th>
@@ -1295,15 +1282,14 @@ export default function ReportsPage() {
                 MoM Growth %
               </div>
               <div
-                className={`text-2xl font-black mt-1 ${
-                  (salesSummaryData?.summary?.momGrowthPercent || 0) >= 0 ? "text-emerald-600" : "text-rose-600"
-                }`}
+                className={`text-2xl font-black mt-1 ${(salesSummaryData?.summary?.momGrowthPercent || 0) >= 0 ? "text-emerald-600" : "text-rose-600"
+                  }`}
               >
                 {salesSummaryLoading
                   ? "..."
                   : `${(salesSummaryData?.summary?.momGrowthPercent || 0) >= 0 ? "+" : ""}${Number(
-                      salesSummaryData?.summary?.momGrowthPercent || 0
-                    ).toFixed(2)}%`}
+                    salesSummaryData?.summary?.momGrowthPercent || 0
+                  ).toFixed(2)}%`}
               </div>
               <div className="text-[11px] text-slate-500 mt-1">
                 This Month: ₹{Number(salesSummaryData?.summary?.currentMonthRevenue || 0).toFixed(0)} vs Prev: ₹
@@ -1346,11 +1332,11 @@ export default function ReportsPage() {
             <div className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-sm font-extrabold text-slate-800">12-Month Net Revenue Trend</h3>
-                  <p className="text-[11px] text-slate-400">Monthly net sales vs COGS gross profit over the trailing 12 months</p>
+                  <h3 className="text-sm font-extrabold text-slate-800">12-Month Sales &amp; Profit Chart</h3>
+                  <p className="text-[11px] text-slate-400">Monthly net sales vs actual profit over the last 12 months</p>
                 </div>
                 <span className="text-[11px] font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">
-                  Admin Exclusive
+                  Owner Only
                 </span>
               </div>
 
@@ -1425,7 +1411,7 @@ export default function ReportsPage() {
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
             <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70">
               <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
-                12-Month Sales &amp; COGS Profit Summary Table
+                12-Month Sales &amp; Profit Table
               </h3>
             </div>
             <div className="overflow-x-auto">
@@ -1435,11 +1421,11 @@ export default function ReportsPage() {
                     <th className="py-2.5 px-3">Month</th>
                     <th className="py-2.5 px-3 text-right">Bills</th>
                     <th className="py-2.5 px-3 text-right">Gross Sales</th>
-                    <th className="py-2.5 px-3 text-right">Refunds</th>
-                    <th className="py-2.5 px-3 text-right">Net Revenue</th>
+                    <th className="py-2.5 px-3 text-right">Returns</th>
+                    <th className="py-2.5 px-3 text-right">Net Sales</th>
                     <th className="py-2.5 px-3 text-right">GST</th>
                     <th className="py-2.5 px-3 text-right">Discounts</th>
-                    <th className="py-2.5 px-3 text-right">COGS</th>
+                    <th className="py-2.5 px-3 text-right">Stock Cost</th>
                     <th className="py-2.5 px-3 text-right">Gross Profit</th>
                     <th className="py-2.5 px-3 text-right">Net Profit</th>
                   </tr>

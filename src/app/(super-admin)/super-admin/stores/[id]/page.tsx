@@ -210,7 +210,7 @@ function SuperAdminStoreDetailContent() {
       });
       const json = await res.json();
       if (res.ok && json.success) {
-        toast.success("Custom quota overrides saved!");
+        toast.success("Custom usage limits saved!");
         setOverrideOpen(false);
         loadWorkspace();
       } else {
@@ -231,7 +231,7 @@ function SuperAdminStoreDetailContent() {
       });
       const json = await res.json();
       if (res.ok && json.success) {
-        toast.success("Grace period extended by +7 days");
+        toast.success("Added +7 extra days to pay");
         loadWorkspace();
       } else {
         toast.error(json.message || "Failed to extend grace");
@@ -302,7 +302,7 @@ function SuperAdminStoreDetailContent() {
     return (
       <div className="py-20 flex items-center justify-center gap-2 text-xs text-slate-500">
         <Loader2 className="w-5 h-5 animate-spin text-teal-600" />
-        <span>Loading 360° Store Workspace...</span>
+        <span>Loading Store Details...</span>
       </div>
     );
   }
@@ -311,12 +311,12 @@ function SuperAdminStoreDetailContent() {
   const subCur = subscription?.current;
 
   const TABS: Array<{ key: TabKey; label: string; icon: any }> = [
-    { key: "overview", label: "Overview & KPIs", icon: Building2 },
-    { key: "branches", label: `Store Branches (${branches.length})`, icon: GitBranch },
+    { key: "overview", label: "Summary", icon: Building2 },
+    { key: "branches", label: `Branches (${branches.length})`, icon: GitBranch },
     { key: "staff", label: `Staff & Users (${staff.length})`, icon: Users },
-    { key: "subscription", label: "Subscription & Quotas", icon: CreditCard },
-    { key: "audit", label: "Audit Logs", icon: Activity },
-    { key: "operations", label: "Inventory, Sales & POs", icon: Package },
+    { key: "subscription", label: "Plan & Usage Limits", icon: CreditCard },
+    { key: "audit", label: "Activity Logs", icon: Activity },
+    { key: "operations", label: "Stock, Sales & Orders", icon: Package },
   ];
 
   return (
@@ -359,7 +359,7 @@ function SuperAdminStoreDetailContent() {
             className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <ShieldAlert className="w-3.5 h-3.5" />
-            <span>Support View (30m)</span>
+            <span>Open as Support (30m)</span>
           </button>
         </div>
       </div>
@@ -391,17 +391,17 @@ function SuperAdminStoreDetailContent() {
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white border border-slate-200 rounded-2xl p-4">
-              <p className="text-[11px] font-bold uppercase text-slate-400">Net Revenue Today</p>
+              <p className="text-[11px] font-bold uppercase text-slate-400">Today&apos;s Sales</p>
               <p className="text-2xl font-extrabold text-slate-900 mt-1">
                 ₹{overview.kpis.revenueToday.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </p>
               <p className="text-[11px] text-slate-500 mt-1">
-                {overview.kpis.invoicesToday} invoices today
+                {overview.kpis.invoicesToday} bills today
                 {overview.kpis.refundsToday > 0 ? ` • -₹${overview.kpis.refundsToday.toFixed(0)} returns` : ""}
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl p-4">
-              <p className="text-[11px] font-bold uppercase text-slate-400">Net Revenue (30d)</p>
+              <p className="text-[11px] font-bold uppercase text-slate-400">Last 30 Days Sales</p>
               <p className="text-2xl font-extrabold text-teal-700 mt-1">
                 ₹{overview.kpis.revenue30d.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </p>
@@ -411,7 +411,7 @@ function SuperAdminStoreDetailContent() {
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl p-4">
-              <p className="text-[11px] font-bold uppercase text-slate-400">Net Revenue (All-Time)</p>
+              <p className="text-[11px] font-bold uppercase text-slate-400">All-Time Sales</p>
               <p className="text-2xl font-extrabold text-slate-900 mt-1">
                 ₹{overview.kpis.revenueAllTime.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </p>
@@ -421,7 +421,7 @@ function SuperAdminStoreDetailContent() {
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl p-4">
-              <p className="text-[11px] font-bold uppercase text-slate-400">Inventory Cost Value</p>
+              <p className="text-[11px] font-bold uppercase text-slate-400">Stock Value (Cost)</p>
               <p className="text-2xl font-extrabold text-slate-900 mt-1">
                 ₹{overview.kpis.inventoryCostValue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </p>
@@ -437,7 +437,7 @@ function SuperAdminStoreDetailContent() {
               <p className="text-slate-600">Phone: {overview.storePhone || "—"} • Currency: {overview.currency}</p>
             </div>
             <div className="space-y-1.5">
-              <p className="font-extrabold text-slate-800">Compliance & Email Gateway</p>
+              <p className="font-extrabold text-slate-800">License &amp; Email Setup</p>
               <p className="text-slate-600">GSTIN: {overview.storeGst || "Missing"} • DL: {overview.storeDl || "Missing"}</p>
               <p className="text-slate-600">
                 Email Provider: <span className="uppercase font-bold">{overview.emailProvider}</span> (
@@ -495,7 +495,7 @@ function SuperAdminStoreDetailContent() {
                       href={`/super-admin/branches/${b.id}`}
                       className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold"
                     >
-                      Deep-Dive
+                      View Details
                     </Link>
                     {!b.isMain && (
                       <button
@@ -584,13 +584,13 @@ function SuperAdminStoreDetailContent() {
         <div className="space-y-5">
           <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-[11px] font-bold uppercase text-slate-400">Current Subscription</p>
+              <p className="text-[11px] font-bold uppercase text-slate-400">Current Store Plan</p>
               <h2 className="text-lg font-extrabold text-slate-900 mt-0.5">
-                {subCur ? `${subCur.plan.name} (${subCur.plan.code})` : "No Subscription Assigned"}
+                {subCur ? `${subCur.plan.name} (${subCur.plan.code})` : "No Plan Assigned"}
               </h2>
               {subCur && (
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Status: <strong className="uppercase">{subCur.status}</strong> • Mode: {subCur.billingMode} • Ends{" "}
+                  Status: <strong className="uppercase">{subCur.status === "grace_period" ? "Extra Time" : subCur.status === "trialing" ? "Free Trial" : subCur.status}</strong> • Mode: {subCur.billingMode} • Ends{" "}
                   {new Date(subCur.currentPeriodEnd).toLocaleDateString("en-IN")}
                 </p>
               )}
@@ -603,7 +603,7 @@ function SuperAdminStoreDetailContent() {
                     onClick={openOverridesModal}
                     className="px-3.5 py-2 rounded-xl border border-slate-300 hover:border-teal-600 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Sliders className="w-3.5 h-3.5" /> Custom Limit Overrides
+                    <Sliders className="w-3.5 h-3.5" /> Custom Usage Limits
                   </button>
                   <button
                     type="button"
@@ -611,7 +611,7 @@ function SuperAdminStoreDetailContent() {
                     disabled={saving}
                     className="px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold cursor-pointer"
                   >
-                    +7d Grace Period
+                    +7 Extra Days to Pay
                   </button>
                 </>
               )}
@@ -623,7 +623,7 @@ function SuperAdminStoreDetailContent() {
                 }}
                 className="px-3.5 py-2 rounded-xl border border-slate-300 hover:border-teal-600 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
-                <CreditCard className="w-3.5 h-3.5" /> Record Offline NEFT/Cheque
+                <CreditCard className="w-3.5 h-3.5" /> Add Bank / Cheque Payment
               </button>
               <button
                 type="button"
@@ -667,7 +667,7 @@ function SuperAdminStoreDetailContent() {
 
           {subCur?.effectiveFeatures && (
             <div className="bg-white border border-slate-200 rounded-2xl p-5">
-              <p className="text-xs font-extrabold text-slate-800 mb-3">Effective Plan Feature Entitlements</p>
+              <p className="text-xs font-extrabold text-slate-800 mb-3">Features Included in This Plan</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
                 {subscription.featureRegistry.map((f: any) => {
                   const enabled = Boolean(subCur.effectiveFeatures[f.key]);
@@ -693,7 +693,7 @@ function SuperAdminStoreDetailContent() {
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
               <p className="text-xs font-extrabold text-slate-800">
-                SaaS Subscription Payments & GST Invoices ({subscription.payments?.length || 0})
+                Plan Payments &amp; GST Bills ({subscription.payments?.length || 0})
               </p>
             </div>
             <table className="w-full text-left text-xs">
@@ -743,7 +743,7 @@ function SuperAdminStoreDetailContent() {
                               : "bg-amber-50 text-amber-700"
                           }`}
                         >
-                          {pay.status}
+                          {pay.status === "captured" ? "Paid" : pay.status}
                         </span>
                       </td>
                       <td className="py-2.5 px-4 text-right">
@@ -771,7 +771,7 @@ function SuperAdminStoreDetailContent() {
       {tab === "audit" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-            <h3 className="text-xs font-extrabold text-slate-800 uppercase">Store Audit Trail</h3>
+            <h3 className="text-xs font-extrabold text-slate-800 uppercase">Store Activity Log</h3>
             <div className="space-y-2 max-h-96 overflow-y-auto text-xs">
               {audit.storeAuditLogs.map((l: any) => (
                 <div key={l.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
@@ -940,7 +940,7 @@ function SuperAdminStoreDetailContent() {
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4" onClick={() => setImpOpen(false)}>
           <div className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-slate-900">Enter 30-Min Support Session</h3>
+              <h3 className="text-sm font-extrabold text-slate-900">Open Store Support Login (30 mins)</h3>
               <button type="button" onClick={() => setImpOpen(false)}><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleImpersonate} className="space-y-3 text-xs">
@@ -950,11 +950,11 @@ function SuperAdminStoreDetailContent() {
                 rows={3}
                 value={impReason}
                 onChange={(e) => setImpReason(e.target.value)}
-                placeholder="Mandatory audit reason for entering store admin..."
+                placeholder="Write why you need to open this store's admin panel..."
                 className="w-full border border-slate-300 rounded-xl p-3"
               />
               <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold cursor-pointer">
-                {saving ? "Launching..." : "Start Audited Support View"}
+                {saving ? "Opening..." : "Open Support Session"}
               </button>
             </form>
           </div>
@@ -989,7 +989,7 @@ function SuperAdminStoreDetailContent() {
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4" onClick={() => setOverrideOpen(false)}>
           <div className="w-full max-w-lg bg-white rounded-2xl p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-slate-900">Custom Quota Overrides (-1 = Unlimited, blank = plan default)</h3>
+              <h3 className="text-sm font-extrabold text-slate-900">Custom Usage Limits (-1 = Unlimited, blank = plan default)</h3>
               <button type="button" onClick={() => setOverrideOpen(false)}><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleSaveOverrides} className="space-y-3 text-xs">
@@ -1009,7 +1009,7 @@ function SuperAdminStoreDetailContent() {
                 ))}
               </div>
               <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold cursor-pointer">
-                {saving ? "Saving..." : "Save Custom Overrides"}
+                {saving ? "Saving..." : "Save Custom Limits"}
               </button>
             </form>
           </div>
@@ -1047,7 +1047,7 @@ function SuperAdminStoreDetailContent() {
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4" onClick={() => setOfflineOpen(false)}>
           <div className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-slate-900">Record Offline Enterprise Payment</h3>
+              <h3 className="text-sm font-extrabold text-slate-900">Record Bank / Cheque Payment</h3>
               <button type="button" onClick={() => setOfflineOpen(false)}><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleRecordOfflinePayment} className="space-y-3 text-xs">
@@ -1067,7 +1067,7 @@ function SuperAdminStoreDetailContent() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Taxable Amount (₹ pre-GST)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Amount Before GST (₹)</label>
                   <input
                     type="number"
                     min={0}
@@ -1079,7 +1079,7 @@ function SuperAdminStoreDetailContent() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Contract Duration (Days)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Plan Duration (Days)</label>
                   <input
                     type="number"
                     min={1}
@@ -1132,7 +1132,7 @@ export default function SuperAdminStoreDetailPage() {
       fallback={
         <div className="py-20 flex flex-col items-center justify-center text-slate-500">
           <Loader2 className="w-7 h-7 animate-spin text-teal-700 mb-2" />
-          <p className="text-xs font-semibold">Loading Store 360° Workspace...</p>
+          <p className="text-xs font-semibold">Loading Store Details...</p>
         </div>
       }
     >

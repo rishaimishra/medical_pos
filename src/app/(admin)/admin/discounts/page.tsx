@@ -227,11 +227,11 @@ export default function DiscountsManagementPage() {
               <Percent className="w-5 h-5" />
             </div>
             <h1 className="text-xl font-black text-slate-900 tracking-tight">
-              Master Discount Architecture
+              Shop Discounts &amp; Offers
             </h1>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Configure promotional schemes, senior citizen concessions, and invoice-level threshold discounts (Module 2.4.1)
+            Set up special discounts, senior citizen offers, and minimum bill discount rules
           </p>
         </div>
 
@@ -247,7 +247,7 @@ export default function DiscountsManagementPage() {
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1F4E5B] hover:bg-[#163a44] text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Create Discount Policy</span>
+              <span>Add Discount Rule</span>
             </button>
           </FeatureGate>
         )}
@@ -265,13 +265,13 @@ export default function DiscountsManagementPage() {
           <div className="text-2xl font-black text-slate-900 mt-2">
             {discounts.length}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">Configured schemes</div>
+          <div className="text-[11px] text-slate-500 mt-0.5">Saved discount rules</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
-              Active In POS
+              Active at Counter
             </span>
             <CheckCircle className="w-4 h-4 text-emerald-600" />
           </div>
@@ -291,20 +291,20 @@ export default function DiscountsManagementPage() {
           <div className="text-2xl font-black text-indigo-950 mt-2">
             {totalPercent}
           </div>
-          <div className="text-[11px] text-indigo-700 mt-0.5">Proportional schemes</div>
+          <div className="text-[11px] text-indigo-700 mt-0.5">Percentage discounts</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">
-              Flat Currency (₹)
+              Flat Amount (₹)
             </span>
             <IndianRupee className="w-4 h-4 text-amber-600" />
           </div>
           <div className="text-2xl font-black text-amber-950 mt-2">
             {totalFlat}
           </div>
-          <div className="text-[11px] text-amber-700 mt-0.5">Threshold vouchers</div>
+          <div className="text-[11px] text-amber-700 mt-0.5">Fixed ₹ off offers</div>
         </div>
       </div>
 
@@ -317,7 +317,7 @@ export default function DiscountsManagementPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search policies by scheme name (e.g. Senior, Regular, Festival)..."
+              placeholder="Search offers by name (e.g. Senior, Regular, Festival)..."
               className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#1F4E5B]"
             />
           </div>
@@ -363,7 +363,7 @@ export default function DiscountsManagementPage() {
               {isLoading ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-400 font-medium">
-                    Loading discount architecture...
+                    Loading discount rules...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
@@ -470,8 +470,8 @@ export default function DiscountsManagementPage() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingPolicy ? "Edit Discount Policy" : "New Discount Scheme"}
-        description="Configure promotional scheme parameters and cart threshold limits"
+        title={editingPolicy ? "Edit Discount Rule" : "New Discount Offer"}
+        description="Set the discount amount and minimum bill amount needed"
         headerIcon={
           <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center">
             <Percent className="w-5 h-5" />

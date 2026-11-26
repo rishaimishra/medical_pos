@@ -312,10 +312,10 @@ export async function GET(req: NextRequest) {
           storeId: store.id,
           storeName: store.storeName || `Store #${store.id}`,
           severity: "urgent",
-          category: "Payment Retry / Grace Period",
+          category: "Extra Payment Days Active",
           reason: sub?.graceEndsAt
-            ? `Payment failed — grace window expires ${sub.graceEndsAt.toLocaleDateString("en-IN")}`
-            : "Subscription renewal overdue in grace period",
+            ? `Payment pending — extra days end on ${sub.graceEndsAt.toLocaleDateString("en-IN")}`
+            : "Plan payment overdue (extra days active)",
         });
       } else if (
         subStatus === "trialing" &&
@@ -328,8 +328,8 @@ export async function GET(req: NextRequest) {
           storeId: store.id,
           storeName: store.storeName || `Store #${store.id}`,
           severity: "warning",
-          category: "Trial Expiring <= 72h",
-          reason: `Free trial ends in ${hrs} hour(s) without paid conversion`,
+          category: "Trial Ending <= 72h",
+          reason: `Free trial ends in ${hrs} hour(s) before a paid plan was chosen`,
         });
       } else if (store.setupDone && ["active", "trialing"].includes(subStatus)) {
         const lastSale = lastSaleByStore.get(store.id);

@@ -4,20 +4,18 @@ import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
-  CheckCircle2,
   CreditCard,
   FileText,
   Loader2,
   Printer,
   ShieldCheck,
-  Sparkles,
   X,
-  XCircle,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useSubscriptionStore } from "@/stores/useSubscriptionStore";
 import { toast } from "@/stores/useToastStore";
 import { confirmAction } from "@/stores/useConfirmStore";
+import PlanDetailsCard from "@/components/saas/PlanDetailsCard";
 
 declare global {
   interface Window {
@@ -68,11 +66,15 @@ function AdminBillingContent() {
     usageMeters,
     plans,
     payments,
+    featureRegistry,
+    quotaRegistry,
     razorpayConfigured,
     fetchBillingStatus,
   } = useSubscriptionStore();
 
-  const [billingFilter, setBillingFilter] = useState<"all" | "monthly" | "yearly">("all");
+  const [billingFilter, setBillingFilter] = useState<
+    "all" | "monthly" | "quarterly" | "yearly" | "lifetime"
+  >("all");
   const [payingPlanId, setPayingPlanId] = useState<number | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [invoiceModal, setInvoiceModal] = useState<any | null>(null);
@@ -101,7 +103,7 @@ function AdminBillingContent() {
         }
         if (warnings.length > 0) {
           const ok = await confirmAction({
-            title: "Current Usage Exceeds Target Plan Quotas",
+            title: "Current Store Usage Is Above This Plan's Limit",
             message: `Warning before switching to ${plan.name}: ${warnings.join(
               "; "
             )}. Existing data remains intact, but adding new records will be paused until capacity is freed or upgraded. Continue?`,
@@ -236,16 +238,16 @@ function AdminBillingContent() {
     return (
       <div className="max-w-7xl mx-auto py-20 flex flex-col items-center justify-center text-slate-500">
         <Loader2 className="w-7 h-7 animate-spin text-[#1F4E5B] mb-2" />
-        <p className="text-xs font-semibold">Loading store subscription & billing portal...</p>
+        <p className="text-xs font-semibold">Loading your plan &amp; billing...</p>
       </div>
     );
   }
 
-  const paidPlans = plans.filter((p) => {
-    if (p.priceInr <= 0) return false;
-    if (billingFilter === "monthly") return p.billingCycle === "monthly";
-    if (billingFilter === "yearly") return p.billingCycle === "yearly";
-    return true;
+  const hasQuarterly = plans.some((p) => p.billingCycle === "quarterly");
+  const hasLifetime = plans.some((p) => p.billingCycle === "lifetime");
+  const visiblePlans = plans.filter((p) => {
+    if (billingFilter === "all") return true;
+    return p.billingCycle === billingFilter;
   });
 
   const prorationCredit = Number(subscriptionDetails?.prorationCreditInr || 0);
@@ -258,10 +260,10 @@ function AdminBillingContent() {
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
             <CreditCard className="w-5 h-5 text-[#1F4E5B]" />
-            <span>Subscription, Quotas & Billing Portal</span>
+            <span>My Plan, Usage Limits &amp; Billing</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Monitor store capacity in real time, upgrade via Razorpay, manage auto-renewal, and download GST tax invoices.
+            Check your store usage limits, upgrade your plan via Razorpay, manage auto-renewal, and download GST bills.
           </p>
         </div>
 
@@ -289,7 +291,15 @@ function AdminBillingContent() {
               Current Plan
             </span>
             <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-white text-[#1F4E5B]">
-              {entitlements?.subscriptionStatus || "active"}
+              {entitlements?.subscriptionStatus === "trialing"
+                ? "Free Trial"
+                : entitlements?.subscriptionStatus === "grace_period"
+                ? "Extra Payment Days"
+                : entitlements?.subscriptionStatus === "past_due"
+                ? "Payment Overdue"
+                : entitlements?.subscriptionStatus === "legacy_unassigned"
+                ? "Standard Plan"
+                : entitlements?.subscriptionStatus || "Active"}
             </span>
             {subscriptionDetails?.cancelAtPeriodEnd && (
               <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-rose-500 text-white">
@@ -297,20 +307,20 @@ function AdminBillingContent() {
               </span>
             )}
           </div>
-          <h2 className="text-2xl font-extrabold">{entitlements?.planName || "Standard Workspace"}</h2>
+          <h2 className="text-2xl font-extrabold">{entitlements?.planName || "Standard Plan"}</h2>
           <p className="text-xs text-teal-100">
             {entitlements?.currentPeriodEnd
-              ? `Current billing cycle ends on ${new Date(entitlements.currentPeriodEnd).toLocaleDateString("en-IN", {
+              ? `Current billing period ends on ${new Date(entitlements.currentPeriodEnd).toLocaleDateString("en-IN", {
                   day: "2-digit",
                   month: "short",
                   year: "numeric",
                 })}`
               : entitlements?.isLegacyUnassigned
-              ? "Legacy / Starter Workspace — Pick a managed cloud plan below for Razorpay billing & automated GST invoices."
-              : "Active subscription workspace."}
+              ? "Standard Plan — Pick a cloud plan below for Razorpay payments & automatic GST bills."
+              : "Active plan."}
             {prorationCredit > 0 && (
               <span className="ml-2 px-2 py-0.5 rounded bg-white/15 font-bold text-amber-200">
-                Upgrading today credits {formatInr(prorationCredit)} unused balance!
+                Upgrading today gives {formatInr(prorationCredit)} credit for unused days!
               </span>
             )}
           </p>
@@ -335,8 +345,11 @@ function AdminBillingContent() {
 
       {/* Live Usage Meters Grid (Module 3.7.1) */}
       <div className="space-y-3">
-        <h3 className="text-sm font-extrabold text-slate-900">Live Workspace Capacity & Quotas</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold text-slate-900">Your Store Usage Limits ({usageMeters.length} Meters)</h3>
+          <span className="text-[11px] text-slate-500 font-medium">Live store usage vs your current plan allowance</span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {usageMeters.map((m) => {
             const unlimited = m.limit === -1;
             const barColor = unlimited
@@ -346,22 +359,49 @@ function AdminBillingContent() {
               : m.percent >= 70
               ? "bg-amber-500"
               : "bg-emerald-500";
+            const statusTone = unlimited
+              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+              : m.percent >= 95
+              ? "bg-rose-50 text-rose-700 border-rose-200"
+              : m.percent >= 70
+              ? "bg-amber-50 text-amber-700 border-amber-200"
+              : "bg-teal-50 text-teal-700 border-teal-200";
+            const statusText = unlimited
+              ? "Unlimited"
+              : m.percent >= 100
+              ? "Limit Reached"
+              : m.percent >= 70
+              ? `${m.percent}% Used`
+              : `${m.percent}% Used`;
+
             return (
-              <div key={m.key} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                  <span>{m.label}</span>
-                  <span className="font-mono text-slate-900">
-                    {m.used} / {unlimited ? "∞" : m.limit}
-                  </span>
+              <div key={m.key} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-sm font-extrabold text-slate-800">{m.label}</h4>
+                    {m.description && (
+                      <p className="text-[11px] text-slate-500 mt-0.5">{m.description}</p>
+                    )}
+                  </div>
+                  <div className="text-right shrink-0 space-y-1">
+                    <div className="text-sm font-mono font-extrabold text-slate-900">
+                      {m.used.toLocaleString("en-IN")} / {unlimited ? "∞" : m.limit.toLocaleString("en-IN")}
+                    </div>
+                    <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusTone}`}>
+                      {statusText}
+                    </span>
+                  </div>
                 </div>
-                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all ${barColor}`}
                     style={!unlimited ? { width: `${Math.min(100, m.percent)}%` } : undefined}
                   />
                 </div>
-                <p className="text-[10px] text-slate-500">
-                  {unlimited ? "Unlimited on current tier" : `${m.percent}% of ${m.limit} ${m.unit} used`}
+                <p className="text-[11px] text-slate-500 font-medium">
+                  {unlimited
+                    ? `Unlimited ${m.unit} included on your current plan`
+                    : `${Math.max(0, m.limit - m.used).toLocaleString("en-IN")} ${m.unit} remaining out of ${m.limit.toLocaleString("en-IN")} ${m.unit}`}
                 </p>
               </div>
             );
@@ -374,7 +414,7 @@ function AdminBillingContent() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-extrabold text-slate-900">
-              Compare Plans & Upgrade Instantly
+              Compare All Plans &amp; Free Trial in Detail
             </h3>
             {highlightFeature && (
               <p className="text-[11px] text-teal-700 font-semibold mt-0.5">
@@ -383,11 +423,13 @@ function AdminBillingContent() {
             )}
           </div>
 
-          <div className="inline-flex bg-white border border-slate-200 rounded-xl p-1 text-xs font-bold">
+          <div className="inline-flex flex-wrap bg-white border border-slate-200 rounded-xl p-1 text-xs font-bold">
             {[
-              { id: "all", label: "All Tiers" },
+              { id: "all", label: "All Plans" },
               { id: "monthly", label: "Monthly" },
+              ...(hasQuarterly ? [{ id: "quarterly", label: "Every 3 Months" }] : []),
               { id: "yearly", label: "Yearly (Save 2 Months)" },
+              ...(hasLifetime ? [{ id: "lifetime", label: "One-Time" }] : []),
             ].map((opt) => (
               <button
                 key={opt.id}
@@ -403,134 +445,46 @@ function AdminBillingContent() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {paidPlans.map((plan) => {
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {visiblePlans.map((plan) => {
             const isCurrent = entitlements?.planId === plan.id && !entitlements?.isReadOnlyLocked;
             const unlocksHighlighted = highlightFeature ? Boolean(plan.features?.[highlightFeature]) : false;
-            const isUpgrade = currentPrice > 0 && plan.priceInr > currentPrice && prorationCredit > 0;
+            const isFreeTrial = plan.code === "FREE_TRIAL" || Number(plan.priceInr) <= 0;
+            const isUpgrade = !isFreeTrial && currentPrice > 0 && plan.priceInr > currentPrice && prorationCredit > 0;
             const netPayableBeforeGst = isUpgrade
               ? Math.max(1, Math.round((plan.priceInr - prorationCredit) * 100) / 100)
               : plan.priceInr;
             const busy = payingPlanId === plan.id;
+            const highlightLabel = featureRegistry.find((f) => f.key === highlightFeature)?.label || highlightFeature;
 
             return (
-              <div
+              <PlanDetailsCard
                 key={plan.id}
-                className={`bg-white rounded-3xl border p-5 shadow-xs flex flex-col justify-between space-y-5 ${
-                  unlocksHighlighted
-                    ? "border-teal-600 ring-2 ring-teal-500/25"
-                    : plan.isRecommended
-                    ? "border-[#1F4E5B] ring-1 ring-[#1F4E5B]/20"
-                    : "border-slate-200"
-                }`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                      {plan.code}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {unlocksHighlighted && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                          <Sparkles className="w-3 h-3" /> Unlocks Requested
-                        </span>
-                      )}
-                      {plan.isRecommended && (
-                        <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-bold">
-                          Recommended
-                        </span>
-                      )}
+                plan={plan}
+                featureRegistry={featureRegistry}
+                quotaRegistry={quotaRegistry}
+                isCurrent={isCurrent}
+                isHighlighted={unlocksHighlighted}
+                highlightFeatureLabel={highlightLabel}
+                effectivePriceInr={isFreeTrial ? 0 : netPayableBeforeGst}
+                prorationCreditInr={isUpgrade ? prorationCredit : 0}
+                showGstNote={!isFreeTrial}
+                footerSlot={
+                  isCurrent ? (
+                    <div className="w-full py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold text-center">
+                      Currently Active Plan
                     </div>
-                  </div>
-
-                  <div>
-                    <h4 className="text-lg font-extrabold text-slate-900">{plan.name}</h4>
-                    {plan.tagline && <p className="text-xs text-slate-500 mt-0.5">{plan.tagline}</p>}
-                  </div>
-
-                  <div>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-3xl font-extrabold text-slate-900">
-                        {formatInr(netPayableBeforeGst)}
-                      </span>
-                      <span className="text-xs text-slate-500 font-semibold">
-                        / {plan.billingCycle} (+18% GST)
-                      </span>
-                    </div>
-                    {isUpgrade && (
-                      <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">
-                        Original {formatInr(plan.priceInr)} minus {formatInr(prorationCredit)} proration credit!
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Key Limits */}
-                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100 grid grid-cols-2 gap-1.5 text-[11px]">
-                    <div>
-                      Branches:{" "}
-                      <strong>{plan.limits.maxBranches === -1 ? "Unlimited" : plan.limits.maxBranches}</strong>
-                    </div>
-                    <div>
-                      Staff:{" "}
-                      <strong>{plan.limits.maxStaffUsers === -1 ? "Unlimited" : plan.limits.maxStaffUsers}</strong>
-                    </div>
-                    <div>
-                      SKUs:{" "}
-                      <strong>{plan.limits.maxMedicines === -1 ? "Unlimited" : plan.limits.maxMedicines}</strong>
-                    </div>
-                    <div>
-                      Bills/mo:{" "}
-                      <strong>
-                        {plan.limits.maxMonthlyInvoices === -1 ? "Unlimited" : plan.limits.maxMonthlyInvoices}
-                      </strong>
-                    </div>
-                  </div>
-
-                  {/* Feature Checklist */}
-                  <div className="space-y-1.5 text-xs">
-                    {[
-                      { k: "multiBranchManagement", label: "Multi-Branch Management" },
-                      { k: "supplierPortalAndGrn", label: "Supplier Portal & Extranet" },
-                      { k: "patientPortalAndRxQueue", label: "Customer Rx Upload Portal" },
-                      { k: "twoWayMessagingInboxes", label: "Two-Way Messaging Inboxes" },
-                      { k: "gstAndRegulatoryReports", label: "GSTR-1/3B & Schedule H/H1" },
-                      { k: "advancedBiAndProfitReports", label: "Sales BI, P&L & Dead Stock" },
-                      { k: "excelAndCsvExports", label: "Excel (.xlsx) & CSV Exports" },
-                      { k: "customDiscountsAndDayEndClose", label: "Discounts & Day-End Z-Report" },
-                    ].map((row) => {
-                      const on = Boolean(plan.features?.[row.k]);
-                      return (
-                        <div
-                          key={row.k}
-                          className={`flex items-center gap-2 ${
-                            on ? "text-slate-800 font-semibold" : "text-slate-400"
-                          }`}
-                        >
-                          {on ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          ) : (
-                            <XCircle className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-                          )}
-                          <span>{row.label}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="pt-3 border-t border-slate-100 space-y-2">
-                  {isCurrent ? (
-                    <div className="w-full py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold text-center">
-                      Currently Active Tier
+                  ) : isFreeTrial ? (
+                    <div className="w-full py-3 px-4 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-bold text-center">
+                      Included automatically for {plan.trialDays || 14} days when a new store is set up — pick a paid plan to upgrade anytime.
                     </div>
                   ) : (
-                    <>
+                    <div className="space-y-2">
                       <button
                         type="button"
                         disabled={!isStoreAdmin || busy || !razorpayConfigured}
                         onClick={() => handleCheckout(plan, "order")}
-                        className="w-full py-2.5 px-4 rounded-xl bg-[#1F4E5B] hover:bg-[#163a44] text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                        className="w-full py-3 px-4 rounded-xl bg-[#1F4E5B] hover:bg-[#163a44] text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                       >
                         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
                         <span>
@@ -542,15 +496,15 @@ function AdminBillingContent() {
                           type="button"
                           disabled={!isStoreAdmin || busy || !razorpayConfigured}
                           onClick={() => handleCheckout(plan, "subscription")}
-                          className="w-full py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                          className="w-full py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer disabled:opacity-50"
                         >
                           Setup Auto-Renew Mandate (e-Mandate / UPI)
                         </button>
                       )}
-                    </>
-                  )}
-                </div>
-              </div>
+                    </div>
+                  )
+                }
+              />
             );
           })}
         </div>
@@ -574,7 +528,7 @@ function AdminBillingContent() {
                 <th className="py-3 px-4">Invoice No</th>
                 <th className="py-3 px-3">Plan</th>
                 <th className="py-3 px-3">Method / Type</th>
-                <th className="py-3 px-3 text-right">Taxable</th>
+                <th className="py-3 px-3 text-right">Before GST</th>
                 <th className="py-3 px-3 text-right">GST (18%)</th>
                 <th className="py-3 px-3 text-right">Total</th>
                 <th className="py-3 px-3">Status</th>
@@ -618,7 +572,7 @@ function AdminBillingContent() {
                             : "bg-amber-50 text-amber-700"
                         }`}
                       >
-                        {pay.status}
+                        {pay.status === "captured" ? "Paid" : pay.status}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right">
@@ -679,7 +633,7 @@ function AdminBillingContent() {
                   </h4>
                   <p className="text-slate-500 mt-0.5">{platformCompany?.billingAddress || "India"}</p>
                   <p className="font-mono mt-1">
-                    <strong>GSTIN:</strong> {platformCompany?.gstNo || "Registered SaaS Supplier"} •{" "}
+                    <strong>GSTIN:</strong> {platformCompany?.gstNo || "Registered Software Supplier"} •{" "}
                     <strong>SAC:</strong> {platformCompany?.sacCode || "998314"}
                   </p>
                 </div>
@@ -694,7 +648,7 @@ function AdminBillingContent() {
 
               <div className="grid grid-cols-2 gap-4 bg-slate-50 rounded-2xl p-4 border border-slate-100">
                 <div>
-                  <div className="text-[10px] font-bold uppercase text-slate-400">Billed To (Store Tenant)</div>
+                  <div className="text-[10px] font-bold uppercase text-slate-400">Billed To (Store)</div>
                   <div className="font-extrabold text-slate-900 mt-0.5">{storeInfo?.storeName || "Pharmacy Store"}</div>
                   <div className="text-slate-600">{storeInfo?.storeAddress || "—"}</div>
                   <div className="font-mono mt-1">
@@ -703,7 +657,7 @@ function AdminBillingContent() {
                 </div>
                 <div className="text-right">
                   <div className="text-[10px] font-bold uppercase text-slate-400">Payment Status</div>
-                  <div className="font-extrabold uppercase mt-0.5">{invoiceModal.status}</div>
+                  <div className="font-extrabold uppercase mt-0.5">{invoiceModal.status === "captured" ? "Paid" : invoiceModal.status}</div>
                   <div className="text-slate-600 uppercase">Mode: {invoiceModal.paymentMethod || "razorpay"}</div>
                 </div>
               </div>
@@ -719,9 +673,9 @@ function AdminBillingContent() {
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-                        <th className="py-2">Description (SaaS Cloud License)</th>
+                        <th className="py-2">Description (Software Plan)</th>
                         <th className="py-2">SAC</th>
-                        <th className="py-2 text-right">Taxable Value</th>
+                        <th className="py-2 text-right">Amount Before GST</th>
                         {isInterState ? (
                           <th className="py-2 text-right">IGST (18%)</th>
                         ) : (

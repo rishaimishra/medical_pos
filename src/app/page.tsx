@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Clock3,
+  CreditCard,
   FileSpreadsheet,
   FileText,
   KeyRound,
@@ -30,6 +31,8 @@ import {
   User,
   UserCheck,
 } from "lucide-react";
+import PlanDetailsCard, { type PlanCardData } from "@/components/saas/PlanDetailsCard";
+import type { FeatureMeta, QuotaMeta } from "@/lib/saasFeatures";
 
 export default function MedicalPosHomePage() {
   const [setupDone, setSetupDone] = useState<boolean | null>(null);
@@ -39,6 +42,14 @@ export default function MedicalPosHomePage() {
   const [supplierUser, setSupplierUser] = useState<{ name: string; companyName: string } | null>(
     null
   );
+  const [publicPlans, setPublicPlans] = useState<PlanCardData[]>([]);
+  const [featureRegistry, setFeatureRegistry] = useState<FeatureMeta[]>([]);
+  const [quotaRegistry, setQuotaRegistry] = useState<QuotaMeta[]>([]);
+  const [defaultTrialDays, setDefaultTrialDays] = useState<number>(14);
+  const [plansLoading, setPlansLoading] = useState<boolean>(true);
+  const [planCycleFilter, setPlanCycleFilter] = useState<
+    "all" | "monthly" | "quarterly" | "yearly" | "lifetime"
+  >("all");
 
   useEffect(() => {
     fetch("/api/auth/admin", { cache: "no-store" })
@@ -84,7 +95,30 @@ export default function MedicalPosHomePage() {
         }
       })
       .catch(() => {});
+
+    fetch("/api/public/plans", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json) => {
+        if (json?.success) {
+          setPublicPlans(json.plans || []);
+          setFeatureRegistry(json.featureRegistry || []);
+          setQuotaRegistry(json.quotaRegistry || []);
+          if (json.defaultTrialDays) {
+            setDefaultTrialDays(Number(json.defaultTrialDays) || 14);
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => setPlansLoading(false));
   }, []);
+
+  const hasQuarterlyPlans = publicPlans.some((p) => p.billingCycle === "quarterly");
+  const hasYearlyPlans = publicPlans.some((p) => p.billingCycle === "yearly");
+  const hasLifetimePlans = publicPlans.some((p) => p.billingCycle === "lifetime");
+  const filteredPublicPlans = publicPlans.filter((p) => {
+    if (planCycleFilter === "all") return true;
+    return p.billingCycle === planCycleFilter;
+  });
 
   const brandTitle = storeName || "Medical POS & Pharmacy Suite";
 
@@ -96,11 +130,11 @@ export default function MedicalPosHomePage() {
           <div className="flex flex-wrap items-center gap-2.5 font-medium">
             <span className="inline-flex items-center gap-1.5 font-bold text-white">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
-              <span>Multi-Branch Pharmacy ERP &amp; Care Suite</span>
+              <span>Complete Pharmacy Billing &amp; Care Software</span>
             </span>
             <span className="hidden md:inline text-emerald-300/50">•</span>
             <span className="hidden md:inline text-emerald-100/90">
-              FEFO Stock Control • Schedule H/H1 Compliance • GST Tax Invoicing • Baki Khata • Z-Report
+              Expiry-First Stock • Schedule H/H1 Register • GST Bills • Baki Khata • Daily Cash Close
             </span>
           </div>
 
@@ -141,6 +175,14 @@ export default function MedicalPosHomePage() {
           </Link>
 
           <nav className="flex flex-wrap items-center gap-2">
+            <a
+              href="#plans"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold transition-colors"
+            >
+              <CreditCard className="w-3.5 h-3.5 text-[#0F6E56]" />
+              <span>Plans &amp; Free Trial</span>
+            </a>
+
             {!adminUser && (
               <Link
                 href="/setup/wizard"
@@ -200,11 +242,11 @@ export default function MedicalPosHomePage() {
 
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 tracking-tight leading-[1.12]">
                 Fast Counter Billing,{" "}
-                <span className="text-[#0F6E56]">Smart FEFO Inventory</span> &amp; Connected Patient Care
+                <span className="text-[#0F6E56]">Smart Expiry-First Stock</span> &amp; Connected Patient Care
               </h1>
 
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
-                Run every branch from one unified pharmacy workspace—scan barcodes for strip or loose-tablet sales, block expired stock automatically, manage distributor orders and GRNs, and let patients download GST invoices or upload prescriptions online.
+                Run every branch from one simple pharmacy panel—scan barcodes for strip or loose-tablet sales, block expired stock automatically, manage supplier orders and received stock, and let patients download GST bills or upload prescriptions online.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -238,10 +280,10 @@ export default function MedicalPosHomePage() {
               {/* Compact Trust Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                 {[
-                  { label: "FEFO Safety", val: "Zero Expired Sale" },
+                  { label: "Expiry Safety", val: "Zero Expired Sale" },
                   { label: "GST Ready", val: "GSTR-1 & 3B" },
                   { label: "Recovery", val: "Email OTP Reset" },
-                  { label: "Multi-Outlet", val: "Branch Sync" },
+                  { label: "Multi-Branch", val: "All Branches Sync" },
                 ].map((stat) => (
                   <div
                     key={stat.label}
@@ -280,26 +322,26 @@ export default function MedicalPosHomePage() {
                     {
                       icon: Clock3,
                       color: "bg-[#EAF2F4] text-[#1F4E5B]",
-                      title: "Keyboard-First POS Checkout",
-                      desc: "F2 search, F4 cash tender, split Cash/UPI/Card/Credit & thermal or A4 GST print.",
+                      title: "Fast Counter Billing (POS)",
+                      desc: "F2 search, F4 collect payment, split Cash/UPI/Card/Credit & thermal or A4 GST bill print.",
                     },
                     {
                       icon: Layers,
                       color: "bg-[#EAF5F0] text-[#0F5A47]",
-                      title: "Batch Locator & Rack Finder",
-                      desc: "Displays exact rack, shelf & box numbers alongside 30/90-day near-expiry alerts.",
+                      title: "Batch & Shelf Finder",
+                      desc: "Shows exact rack, shelf & box numbers along with 30/90-day near-expiry alerts.",
                     },
                     {
                       icon: ClipboardCheck,
                       color: "bg-amber-50 text-amber-800",
-                      title: "Schedule H & H1 Compliance",
-                      desc: "Captures prescribing doctor details & maintains filterable regulatory dispense logs.",
+                      title: "Controlled Medicine Records (H & H1)",
+                      desc: "Saves prescribing doctor details & keeps easy-to-filter Schedule H/H1 sales logs.",
                     },
                     {
                       icon: LockKeyhole,
                       color: "bg-[#EEF0F8] text-[#283566]",
-                      title: "Role Isolation & Email OTP Reset",
-                      desc: "Separate portals for Staff, Suppliers & Patients with secure 6-digit OTP recovery.",
+                      title: "Separate Portals & OTP Reset",
+                      desc: "Separate portals for Staff, Suppliers & Patients with 6-digit Email OTP password reset.",
                     },
                   ].map((item) => {
                     const Icon = item.icon;
@@ -378,14 +420,14 @@ export default function MedicalPosHomePage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
               <div>
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F6E56]">
-                  Connected Pharmacy Ecosystem
+                  All-in-One Pharmacy System
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-                  3 Dedicated Portals for Every Stakeholder
+                  3 Separate Portals for Everyone
                 </h2>
               </div>
               <p className="text-sm text-slate-500 font-medium">
-                Select your workspace below to sign in or register
+                Pick your portal below to sign in or register
               </p>
             </div>
 
@@ -396,7 +438,7 @@ export default function MedicalPosHomePage() {
                   <div className="bg-[#1F4E5B] text-white px-7 py-6">
                     <div className="flex items-center justify-between mb-4">
                       <span className="text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-white/15 text-emerald-200">
-                        Portal 01 • Central POS
+                        Portal 01 • Store &amp; Counter
                       </span>
                       <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center">
                         <Store className="w-5 h-5 text-emerald-200" />
@@ -415,22 +457,22 @@ export default function MedicalPosHomePage() {
                       {
                         icon: Calculator,
                         title: "Superfast POS Billing Counter",
-                        desc: "Strip & loose tablet calculation, barcode scan, rack finder, UPI QR, Cash, Card & Baki Khata.",
+                        desc: "Strip & loose tablet calculation, barcode scan, shelf finder, UPI QR, Cash, Card & Baki Khata.",
                       },
                       {
                         icon: Layers,
-                        title: "Multi-Batch & FEFO Inventory",
-                        desc: "Suggests earliest-expiring batches first, blocks expired stock & sends 30/90-day expiry alerts.",
+                        title: "Batches & Expiry Tracking",
+                        desc: "Picks earliest-expiring stock first, blocks expired stock & shows 30/90-day expiry alerts.",
                       },
                       {
                         icon: ClipboardList,
-                        title: "Purchase Orders, GRN & Returns",
-                        desc: "Low-stock purchase suggestions, rapid GRN entry with bonus quantities & invoice-linked returns.",
+                        title: "Purchase Orders, Stock Entry & Returns",
+                        desc: "Low-stock reorder suggestions, fast stock entry with free items & bill-linked returns.",
                       },
                       {
                         icon: FileText,
-                        title: "Financials, GST & Z-Report Closing",
-                        desc: "Note-counting cash drawer closing, COGS net profit/loss, GSTR-1/3B reports & store backups.",
+                        title: "Accounts, GST & Day Cash Close",
+                        desc: "Note-counting cash box closing, real profit/loss, GSTR-1/3B reports & store backups.",
                       },
                     ].map((feat) => {
                       const Icon = feat.icon;
@@ -479,14 +521,14 @@ export default function MedicalPosHomePage() {
                   <div className="bg-[#283566] text-white px-7 py-6">
                     <div className="flex items-center justify-between mb-4">
                       <span className="text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-white/15 text-indigo-200">
-                        Portal 02 • Vendor Extranet
+                        Portal 02 • Supplier Login
                       </span>
                       <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center">
                         <Truck className="w-5 h-5 text-indigo-200" />
                       </div>
                     </div>
                     <h3 className="text-xl font-extrabold tracking-tight">
-                      Distributor &amp; Supplier Portal
+                      Supplier &amp; Wholesaler Portal
                     </h3>
                     <p className="text-xs text-indigo-100/90 mt-1.5 font-medium leading-relaxed">
                       For Wholesale Medicine Distributors &amp; Supplying Companies
@@ -498,22 +540,22 @@ export default function MedicalPosHomePage() {
                       {
                         icon: ClipboardList,
                         title: "View & Print Purchase Orders (PO)",
-                        desc: "Review incoming pharmacy purchase orders in real time from desktop or mobile.",
+                        desc: "Check incoming pharmacy purchase orders in real time from computer or phone.",
                       },
                       {
                         icon: FileSpreadsheet,
                         title: "Update Wholesale Rates & MRP",
-                        desc: "Propose updated distributor pricing and GST rates directly for store admin approval.",
+                        desc: "Send updated supply rates and GST rates directly to the store owner for approval.",
                       },
                       {
                         icon: Truck,
-                        title: "Dispatch Challan & Shipment Status",
-                        desc: "Update order lifecycle cleanly from Confirmed to Shipped and Received with challan tracking.",
+                        title: "Delivery Challan & Order Status",
+                        desc: "Update order status step-by-step from Confirmed to Shipped and Received with challan number.",
                       },
                       {
                         icon: MessageSquare,
-                        title: "Ledger Balance & Purchase Chat",
-                        desc: "Track cleared vs pending distributor payouts and message pharmacy purchasing desks directly.",
+                        title: "Payment Balance & Store Chat",
+                        desc: "Track paid vs pending supplier payments and message the pharmacy team directly.",
                       },
                     ].map((feat) => {
                       const Icon = feat.icon;
@@ -553,7 +595,7 @@ export default function MedicalPosHomePage() {
                   <div className="bg-[#0F5A47] text-white px-7 py-6">
                     <div className="flex items-center justify-between mb-4">
                       <span className="text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-white/15 text-emerald-200">
-                        Portal 03 • Patient Self-Service
+                        Portal 03 • Patient Account
                       </span>
                       <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center">
                         <UserCheck className="w-5 h-5 text-emerald-200" />
@@ -563,7 +605,7 @@ export default function MedicalPosHomePage() {
                       Customer &amp; Patient Portal
                     </h3>
                     <p className="text-xs text-emerald-100/90 mt-1.5 font-medium leading-relaxed">
-                      For Regular Pharmacy Customers &amp; Chronic Care Patients
+                      For Regular Pharmacy Customers &amp; Monthly Medicine Patients
                     </p>
                   </div>
 
@@ -571,23 +613,23 @@ export default function MedicalPosHomePage() {
                     {[
                       {
                         icon: Upload,
-                        title: "Targeted Prescription Upload",
-                        desc: "Upload PDF or photo prescriptions directly to your chosen pharmacy store and branch outlet.",
+                        title: "Send Prescription to Your Store",
+                        desc: "Upload PDF or photo prescriptions directly to your chosen pharmacy store and branch.",
                       },
                       {
                         icon: Printer,
-                        title: "Unified Bills & GST Tax Invoices",
-                        desc: "View purchase history across all visited pharmacies on one phone number and print bills anytime.",
+                        title: "All Bills & GST Invoices",
+                        desc: "See purchase history across all visited pharmacies on one phone number and print bills anytime.",
                       },
                       {
                         icon: RotateCcw,
-                        title: "Online Sales Return Requests",
-                        desc: "Submit return requests from your past invoices for quick verification at the originating counter.",
+                        title: "Online Return Requests",
+                        desc: "Send medicine return requests from past bills for quick checking at the store counter.",
                       },
                       {
                         icon: Bell,
-                        title: "Chronic Refill Alerts & Support Chat",
-                        desc: "Receive timely monthly refill reminders for ongoing medicines and message pharmacists securely.",
+                        title: "Monthly Refill Alerts & Store Chat",
+                        desc: "Get timely monthly reminders for regular medicines and chat with your pharmacist safely.",
                       },
                     ].map((feat) => {
                       const Icon = feat.icon;
@@ -625,15 +667,174 @@ export default function MedicalPosHomePage() {
             </div>
           </section>
 
-          {/* Section 2: Store-Level Team Roles (Strictly Store-Scoped — Zero Super Admin / CEO info) */}
+          {/* Section 2: Dynamic Pricing Plans & 14-Day Free Trial */}
+          <section id="plans" className="space-y-6 scroll-mt-24">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0F6E56]">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Live Plans &amp; {defaultTrialDays}-Day Free Trial</span>
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
+                  Simple Pharmacy Plans — Start Free for {defaultTrialDays} Days
+                </h2>
+                <p className="text-sm text-slate-600 mt-1 max-w-2xl">
+                  Every new pharmacy gets full Growth features free for {defaultTrialDays} days to test billing, stock expiry safety, supplier/customer portals, and GST reports.
+                </p>
+              </div>
+
+              <div className="inline-flex flex-wrap bg-white border border-slate-200 rounded-2xl p-1 text-xs font-bold shrink-0 shadow-2xs">
+                {(
+                  [
+                    { id: "all", label: "All Plans" },
+                    { id: "monthly", label: "Monthly" },
+                    ...(hasQuarterlyPlans ? [{ id: "quarterly", label: "Every 3 Months" } as const] : []),
+                    ...(hasYearlyPlans ? [{ id: "yearly", label: "Yearly" } as const] : []),
+                    ...(hasLifetimePlans ? [{ id: "lifetime", label: "One-Time" } as const] : []),
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPlanCycleFilter(opt.id)}
+                    className={`px-3.5 py-1.5 rounded-xl cursor-pointer transition-colors ${
+                      planCycleFilter === opt.id
+                        ? "bg-[#1F4E5B] text-white"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 3-Step Free Trial How It Works Strip */}
+            <div className="bg-gradient-to-r from-[#EAF5F0] via-white to-[#EEF0F8] border border-emerald-200/80 rounded-3xl p-5 grid grid-cols-1 md:grid-cols-3 gap-4 shadow-xs">
+              <div className="flex items-start gap-3">
+                <span className="w-7 h-7 rounded-xl bg-[#0F6E56] text-white text-xs font-black flex items-center justify-center shrink-0">
+                  1
+                </span>
+                <div>
+                  <h3 className="text-xs font-extrabold text-slate-900">Quick Store Setup</h3>
+                  <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                    Complete the quick 4-step store setup — your {defaultTrialDays}-day free trial starts immediately without any card.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <span className="w-7 h-7 rounded-xl bg-[#1F4E5B] text-white text-xs font-black flex items-center justify-center shrink-0">
+                  2
+                </span>
+                <div>
+                  <h3 className="text-xs font-extrabold text-slate-900">Use Full Features Free</h3>
+                  <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                    Test POS counter billing, batch expiry tracking, Baki Khata, GST reports, and patient/supplier portals live.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <span className="w-7 h-7 rounded-xl bg-[#283566] text-white text-xs font-black flex items-center justify-center shrink-0">
+                  3
+                </span>
+                <div>
+                  <h3 className="text-xs font-extrabold text-slate-900">Zero Data Loss After Trial</h3>
+                  <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                    All your medicines, customers, and bills stay safe — choose Starter, Growth, or Enterprise anytime in Billing.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {plansLoading ? (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {[0, 1].map((idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white border border-slate-200 rounded-3xl p-7 h-80 animate-pulse space-y-4"
+                  >
+                    <div className="h-5 w-32 bg-slate-200 rounded-lg" />
+                    <div className="h-7 w-56 bg-slate-200 rounded-lg" />
+                    <div className="h-20 bg-slate-100 rounded-2xl" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="h-8 bg-slate-100 rounded-xl" />
+                      <div className="h-8 bg-slate-100 rounded-xl" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : filteredPublicPlans.length === 0 ? (
+              <div className="bg-white border border-slate-200 rounded-3xl p-10 text-center text-sm text-slate-500">
+                No active plans match the selected billing filter.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {filteredPublicPlans.map((plan) => {
+                  const isFreeTrial = plan.code === "FREE_TRIAL" || Number(plan.priceInr) <= 0;
+                  return (
+                    <PlanDetailsCard
+                      key={plan.id ?? plan.code}
+                      plan={plan}
+                      featureRegistry={featureRegistry}
+                      quotaRegistry={quotaRegistry}
+                      showGstNote={!isFreeTrial}
+                      footerSlot={
+                        isFreeTrial ? (
+                          <Link
+                            href={adminUser ? "/admin/billing" : "/setup/wizard"}
+                            className="w-full py-3.5 px-5 rounded-2xl bg-[#0F6E56] hover:bg-[#0b5643] text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-all shadow-sm"
+                          >
+                            <Sparkles className="w-4 h-4" />
+                            <span>
+                              {adminUser
+                                ? "Check Trial Status & Upgrade Options"
+                                : `Start ${plan.trialDays || defaultTrialDays}-Day Free Trial`}
+                            </span>
+                            <ArrowRight className="w-4 h-4" />
+                          </Link>
+                        ) : adminUser ? (
+                          <Link
+                            href="/admin/billing"
+                            className="w-full py-3.5 px-5 rounded-2xl bg-[#1F4E5B] hover:bg-[#163a44] text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-all shadow-sm"
+                          >
+                            <CreditCard className="w-4 h-4" />
+                            <span>Select or Upgrade in Store Billing</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </Link>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <Link
+                              href="/setup/wizard"
+                              className="py-3 px-4 rounded-2xl bg-[#0F6E56] hover:bg-[#0b5643] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                            >
+                              <span>Start {defaultTrialDays}-Day Free Trial</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </Link>
+                            <Link
+                              href="/admin/billing"
+                              className="py-3 px-4 rounded-2xl bg-[#EAF2F4] hover:bg-[#d8e6ea] text-[#1F4E5B] font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                            >
+                              <span>Store Login &amp; Subscribe</span>
+                            </Link>
+                          </div>
+                        )
+                      }
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Section 3: Store-Level Team Roles (Strictly Store-Scoped — Zero Super Admin / CEO info) */}
           <section className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-100 pb-4">
               <div>
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#1F4E5B]">
-                  Store Access Control (RBAC)
+                  Staff Access Rules
                 </span>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
-                  4 Store Team Roles Inside Your Pharmacy Panel
+                  4 Team Roles Inside Your Store Panel
                 </h2>
               </div>
               <Link
@@ -670,7 +871,7 @@ export default function MedicalPosHomePage() {
                 </div>
                 <h3 className="text-base font-extrabold text-slate-900">Pharmacist</h3>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Manage medicines &amp; rack locators, monitor FEFO expiry alerts, receive wholesale GRN batches, and process prescriptions.
+                  Manage medicines &amp; shelf locations, check near-expiry alerts, add incoming supplier stock, and handle prescriptions.
                 </p>
               </div>
 
@@ -685,7 +886,7 @@ export default function MedicalPosHomePage() {
                   Cashier (POS Counter)
                 </h3>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Dedicated to rapid POS billing, barcode scanning, split tender checkout, and customer lookup with strict financial restrictions.
+                  Focused on fast counter billing, barcode scanning, split payments, and customer search with profit screens hidden.
                 </p>
               </div>
 
@@ -698,7 +899,7 @@ export default function MedicalPosHomePage() {
                 </div>
                 <h3 className="text-base font-extrabold text-slate-900">Accountant</h3>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Handle expense &amp; income vouchers, supplier and customer credit ledgers, GSTR-1/3B filings, and shift Z-Report reconciliation.
+                  Handle shop income &amp; expenses, supplier and customer credit books (Baki Khata), GST reports, and daily cash drawer closing.
                 </p>
               </div>
             </div>
@@ -714,6 +915,9 @@ export default function MedicalPosHomePage() {
             <span>{brandTitle}</span>
           </div>
           <div className="flex flex-wrap items-center gap-5 font-semibold">
+            <a href="#plans" className="hover:text-[#0F6E56]">
+              Plans &amp; Free Trial
+            </a>
             <Link href="/setup/wizard" className="hover:text-[#0F6E56]">
               4-Step Store Setup
             </Link>

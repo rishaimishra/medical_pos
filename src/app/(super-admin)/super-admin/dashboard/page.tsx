@@ -26,14 +26,14 @@ import {
 import { toast } from "@/stores/useToastStore";
 
 const QUICK_PANELS = [
-  { title: "Stores Directory", href: "/super-admin/stores", icon: Building2 },
-  { title: "Branches Explorer", href: "/super-admin/branches", icon: GitBranch },
-  { title: "Global Users & Roles", href: "/super-admin/users", icon: Users },
-  { title: "Plans & Razorpay Sync", href: "/super-admin/plans", icon: Layers },
-  { title: "Platform Broadcasts", href: "/super-admin/announcements", icon: Megaphone },
-  { title: "Store Subscriptions", href: "/super-admin/subscriptions", icon: CreditCard },
-  { title: "Payments & Invoices", href: "/super-admin/payments", icon: Receipt },
-  { title: "CEO BI Reports", href: "/super-admin/reports", icon: BarChart3 },
+  { title: "All Pharmacies", href: "/super-admin/stores", icon: Building2 },
+  { title: "All Branches", href: "/super-admin/branches", icon: GitBranch },
+  { title: "All Users & Roles", href: "/super-admin/users", icon: Users },
+  { title: "Pricing Plans", href: "/super-admin/plans", icon: Layers },
+  { title: "Announcements", href: "/super-admin/announcements", icon: Megaphone },
+  { title: "Store Plans", href: "/super-admin/subscriptions", icon: CreditCard },
+  { title: "Payments & Bills", href: "/super-admin/payments", icon: Receipt },
+  { title: "Reports & Profit", href: "/super-admin/reports", icon: BarChart3 },
   { title: "Platform Settings", href: "/super-admin/settings", icon: Settings },
 ];
 
@@ -56,10 +56,10 @@ export default function SuperAdminDashboardPage() {
       if (json.success) {
         setDash(json);
       } else {
-        toast.error(json.message || "Failed to load executive KPIs");
+        toast.error(json.message || "Could not load dashboard numbers");
       }
     } catch {
-      toast.error("Failed to connect to executive telemetry API");
+      toast.error("Could not connect to dashboard server");
     } finally {
       setLoading(false);
     }
@@ -79,13 +79,13 @@ export default function SuperAdminDashboardPage() {
       <div className="bg-gradient-to-r from-[#0F172A] to-[#134E4A] text-white rounded-2xl p-6 shadow-md flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-widest text-teal-300">
-            SaaS Platform CEO Command Tower
+            Platform Owner Control Panel
           </p>
           <h1 className="text-2xl font-extrabold tracking-tight mt-1">
-            Real-Time MRR, Retail GMV &amp; Growth Intelligence
+            Monthly Plan Income, Store Sales &amp; Growth Summary
           </h1>
           <p className="text-xs text-slate-300 mt-1">
-            Unified subscription telemetry, upsell capacity leads, churn alerts &amp; Razorpay gateway health across all pharmacy tenants.
+            Live overview of plan income, stores near their limits, renewal alerts &amp; online payment status across all pharmacy stores.
           </p>
         </div>
 
@@ -96,14 +96,14 @@ export default function SuperAdminDashboardPage() {
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh Telemetry
+          Refresh Data
         </button>
       </div>
 
       {loading && !dash ? (
         <div className="bg-white border border-slate-200 rounded-2xl py-20 flex flex-col items-center justify-center text-slate-400">
           <Loader2 className="w-7 h-7 animate-spin text-teal-700 mb-2" />
-          <p className="text-xs font-semibold">Aggregating real-time SaaS &amp; retail metrics...</p>
+          <p className="text-xs font-semibold">Loading dashboard summary...</p>
         </div>
       ) : (
         <>
@@ -111,33 +111,33 @@ export default function SuperAdminDashboardPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-1">
               <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                <span>Monthly Recurring Revenue (MRR)</span>
+                <span>Monthly Plan Income</span>
                 <TrendingUp className="w-4 h-4 text-teal-700" />
               </div>
               <div className="text-2xl font-extrabold text-slate-900">{formatInr(fk?.mrr || 0)}</div>
               <div className="text-[11px] text-slate-500">
-                ARR: <strong className="text-teal-700">{formatInr(fk?.arr || 0)}</strong> • ARPU:{" "}
+                Yearly Rate: <strong className="text-teal-700">{formatInr(fk?.arr || 0)}</strong> • Avg / Store:{" "}
                 <strong>{formatInr(fk?.arpu || 0)}</strong>
               </div>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-1">
               <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                <span>Net SaaS Revenue (MTD)</span>
+                <span>Net Collected (This Month)</span>
                 <IndianRupee className="w-4 h-4 text-emerald-700" />
               </div>
               <div className="text-2xl font-extrabold text-emerald-700">
                 {formatInr(fk?.mtdCollected?.total || 0)}
               </div>
               <div className="text-[11px] text-slate-500">
-                All-Time: <strong>{formatInr(fk?.allTimeCollected?.total || 0)}</strong> (Taxable{" "}
+                All-Time: <strong>{formatInr(fk?.allTimeCollected?.total || 0)}</strong> (Base{" "}
                 {formatInr(fk?.allTimeCollected?.preGst || 0)} + GST {formatInr(fk?.allTimeCollected?.gst || 0)})
               </div>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-1">
               <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                <span>Store Cohorts ({fk?.totalStores || 0} Total)</span>
+                <span>All Stores ({fk?.totalStores || 0} Total)</span>
                 <Building2 className="w-4 h-4 text-indigo-700" />
               </div>
               <div className="text-2xl font-extrabold text-slate-900">
@@ -145,23 +145,23 @@ export default function SuperAdminDashboardPage() {
                 <span className="text-xs font-semibold text-slate-500">Paid</span>
               </div>
               <div className="text-[11px] text-slate-500">
-                Trialing: <strong className="text-indigo-700">{fk?.trialingStores || 0}</strong> • Grace:{" "}
-                <strong className="text-amber-700">{fk?.pastDueGraceStores || 0}</strong> • Churned:{" "}
+                Free Trial: <strong className="text-indigo-700">{fk?.trialingStores || 0}</strong> • Extra Time:{" "}
+                <strong className="text-amber-700">{fk?.pastDueGraceStores || 0}</strong> • Stopped:{" "}
                 <strong className="text-rose-700">{fk?.churnedStores || 0}</strong>
               </div>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-1">
               <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                <span>Conversion &amp; Logo Churn</span>
+                <span>Trial Conversion &amp; Cancellations</span>
                 <ShieldCheck className="w-4 h-4 text-teal-700" />
               </div>
               <div className="text-2xl font-extrabold text-slate-900">
                 {fk?.trialToPaidConversionPct ?? 0}%{" "}
-                <span className="text-xs font-semibold text-slate-500">Trial-to-Paid</span>
+                <span className="text-xs font-semibold text-slate-500">Trial to Paid</span>
               </div>
               <div className="text-[11px] text-slate-500">
-                30d Logo Churn Rate:{" "}
+                30-Day Cancellation Rate:{" "}
                 <strong className={fk?.monthlyChurnRatePct > 5 ? "text-rose-600" : "text-emerald-700"}>
                   {fk?.monthlyChurnRatePct ?? 0}%
                 </strong>
@@ -172,30 +172,30 @@ export default function SuperAdminDashboardPage() {
           {/* 3.8.2 Platform Retail GMV & Razorpay Health Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-              <div className="text-xs font-bold text-slate-500">Platform Retail GMV (Today)</div>
+              <div className="text-xs font-bold text-slate-500">Total Store Sales (Today)</div>
               <div className="text-xl font-extrabold text-slate-900 mt-1">{formatInr(op?.gmvToday || 0)}</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">{op?.invoicesToday || 0} retail bills today</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">{op?.invoicesToday || 0} store bills today</div>
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-              <div className="text-xs font-bold text-slate-500">30-Day Retail GMV</div>
+              <div className="text-xs font-bold text-slate-500">30-Day Store Sales</div>
               <div className="text-xl font-extrabold text-teal-700 mt-1">{formatInr(op?.gmv30d || 0)}</div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                All-Time GMV: <strong>{formatInr(op?.gmvAllTime || 0)}</strong>
+                All-Time Sales: <strong>{formatInr(op?.gmvAllTime || 0)}</strong>
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-              <div className="text-xs font-bold text-slate-500">Platform Volume Telemetry</div>
+              <div className="text-xs font-bold text-slate-500">Total Bills &amp; Prescriptions</div>
               <div className="text-xl font-extrabold text-slate-900 mt-1">
                 {(op?.totalRetailInvoices || 0).toLocaleString("en-IN")}{" "}
                 <span className="text-xs font-semibold text-slate-500">Bills</span>
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                Digital Patient Rx Uploads: <strong>{op?.totalRxUploads || 0}</strong>
+                Patient Prescriptions Uploaded: <strong>{op?.totalRxUploads || 0}</strong>
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-500">Razorpay &amp; Webhooks</span>
+                <span className="text-xs font-bold text-slate-500">Online Payments (Razorpay)</span>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                     op?.webhookHealth?.status === "healthy"
@@ -203,16 +203,16 @@ export default function SuperAdminDashboardPage() {
                       : "bg-amber-50 text-amber-700 border border-amber-200"
                   }`}
                 >
-                  {op?.webhookHealth?.status === "healthy" ? "Healthy" : "Needs Check"}
+                  {op?.webhookHealth?.status === "healthy" ? "Working Fine" : "Needs Check"}
                 </span>
               </div>
               <div className="text-xl font-extrabold text-slate-900 mt-1">
                 {op?.paymentSuccessRatePct ?? 100}%{" "}
-                <span className="text-xs font-semibold text-slate-500">30d Auth Rate</span>
+                <span className="text-xs font-semibold text-slate-500">Last 30 Days Success</span>
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                Captured: <strong>{op?.pay30dSuccess || 0}</strong> • Failed:{" "}
-                <strong>{op?.pay30dFailed || 0}</strong> • Errors: <strong>{op?.webhookHealth?.errorCount || 0}</strong>
+                Paid: <strong>{op?.pay30dSuccess || 0}</strong> • Failed:{" "}
+                <strong>{op?.pay30dFailed || 0}</strong> • Server Errors: <strong>{op?.webhookHealth?.errorCount || 0}</strong>
               </div>
             </div>
           </div>
@@ -224,7 +224,7 @@ export default function SuperAdminDashboardPage() {
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
                   <Flame className="w-4 h-4 text-amber-500" />
-                  Upsell Leads (&ge;80% Quota)
+                  Stores Near Plan Limit (80%+)
                 </h2>
                 <Link href="/super-admin/stores?filter=near_quota" className="text-[11px] font-bold text-teal-700 hover:underline">
                   View All
@@ -232,7 +232,7 @@ export default function SuperAdminDashboardPage() {
               </div>
               {!feeds?.upsellLeads?.length ? (
                 <p className="text-xs text-slate-400 py-6 text-center">
-                  No stores near plan capacity thresholds right now.
+                  No stores are close to their plan limits right now.
                 </p>
               ) : (
                 <div className="space-y-2 max-h-72 overflow-y-auto">
@@ -260,7 +260,7 @@ export default function SuperAdminDashboardPage() {
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4 text-rose-600" />
-                  At-Risk / Churn Alerts
+                  Renewal &amp; Payment Alerts
                 </h2>
                 <Link href="/super-admin/stores?filter=inactive_14d" className="text-[11px] font-bold text-teal-700 hover:underline">
                   Filter Stores
@@ -268,7 +268,7 @@ export default function SuperAdminDashboardPage() {
               </div>
               {!feeds?.atRiskAlerts?.length ? (
                 <p className="text-xs text-emerald-700 py-6 text-center flex items-center justify-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" /> Zero churn/payment alerts!
+                  <CheckCircle2 className="w-4 h-4" /> No renewal or payment alerts!
                 </p>
               ) : (
                 <div className="space-y-2 max-h-72 overflow-y-auto">
@@ -304,7 +304,7 @@ export default function SuperAdminDashboardPage() {
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
                   <Activity className="w-4 h-4 text-teal-700" />
-                  Recent SaaS Activity
+                  Recent Payments &amp; New Stores
                 </h2>
               </div>
               <div className="space-y-2 max-h-72 overflow-y-auto text-xs">
@@ -345,7 +345,7 @@ export default function SuperAdminDashboardPage() {
           {/* Quick Control Tower Navigation Grid */}
           <div className="space-y-2.5">
             <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-              Control Tower Panels
+              Quick Menu
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
               {QUICK_PANELS.map((panel) => {

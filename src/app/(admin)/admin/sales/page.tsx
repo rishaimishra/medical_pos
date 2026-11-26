@@ -106,7 +106,7 @@ export default function SalesHistoryPage() {
           setBranches(list);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   // Handle Date Preset Changes
@@ -249,10 +249,10 @@ export default function SalesHistoryPage() {
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             <Receipt className="w-7 h-7 text-[#1F4E5B]" />
-            <span>Sales History & Digital Invoices</span>
+            <span>Sales History &amp; Bills</span>
           </h1>
           <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Module 2.9: Complete sales archive, payment breakdowns, reprint & instant WhatsApp delivery
+            View all past bills, payment methods, reprint receipts &amp; share on WhatsApp
           </p>
         </div>
 
@@ -399,11 +399,10 @@ export default function SalesHistoryPage() {
                 key={p.id}
                 type="button"
                 onClick={() => handleDatePresetChange(p.id)}
-                className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
-                  datePreset === p.id
-                    ? "bg-[#1F4E5B] text-white shadow-xs"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
+                className={`px-2.5 py-1 rounded-lg font-bold transition-all ${datePreset === p.id
+                  ? "bg-[#1F4E5B] text-white shadow-xs"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
               >
                 {p.label}
               </button>
@@ -527,17 +526,16 @@ export default function SalesHistoryPage() {
                       </td>
                       <td className="py-3 px-4">
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                            sale.paymentMethod === "cash"
-                              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                              : sale.paymentMethod === "upi"
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${sale.paymentMethod === "cash"
+                            ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                            : sale.paymentMethod === "upi"
                               ? "bg-blue-50 text-blue-800 border border-blue-200"
                               : sale.paymentMethod === "card"
-                              ? "bg-indigo-50 text-indigo-800 border border-indigo-200"
-                              : isSplit
-                              ? "bg-purple-50 text-purple-800 border border-purple-200"
-                              : "bg-amber-50 text-amber-800 border border-amber-200"
-                          }`}
+                                ? "bg-indigo-50 text-indigo-800 border border-indigo-200"
+                                : isSplit
+                                  ? "bg-purple-50 text-purple-800 border border-purple-200"
+                                  : "bg-amber-50 text-amber-800 border border-amber-200"
+                            }`}
                         >
                           {sale.paymentMethod}
                         </span>

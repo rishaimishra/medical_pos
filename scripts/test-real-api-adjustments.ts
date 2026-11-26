@@ -27,7 +27,7 @@ async function runTests() {
   const testRunId = Date.now().toString();
 
   // 1. Setup Super Admin
-  let admin = await prisma.user.findFirst({
+  const admin = await prisma.user.findFirst({
     where: { role: "admin", active: true },
     include: { branch: true },
   });

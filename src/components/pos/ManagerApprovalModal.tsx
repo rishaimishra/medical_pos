@@ -87,8 +87,8 @@ export function ManagerApprovalModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Manager Override Authorization"
-      description="Enter manager or administrator credentials to authorize high discount"
+      title="Manager Approval Needed"
+      description="Enter a Manager or Store Owner login to approve this discount"
       headerIcon={
         <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center">
           <ShieldCheck className="w-5 h-5" />
@@ -101,7 +101,7 @@ export function ManagerApprovalModal({
         <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 space-y-1">
           <div className="flex items-center gap-1.5 font-bold">
             <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-            <span>Policy Threshold Exceeded</span>
+            <span>Above Staff Discount Limit</span>
           </div>
           <p className="text-[11px] text-amber-800 leading-relaxed">
             Your cashier limit is <strong>{cashierLimit}%</strong>. You are requesting a <strong>{requestedPercent}%</strong> discount on <strong>{itemDescription}</strong>.

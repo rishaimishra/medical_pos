@@ -428,7 +428,7 @@ export default function SupplierDashboardPage() {
               {activeNav === "Dashboard" ? `Welcome, ${supplier.companyName}` : activeNav}
             </h1>
             <p className="text-xs text-slate-500">
-              Distributor Self-Service Portal • Order Tracking, Shipment Challans & Direct Store Messaging
+              Supplier Portal • Track Orders, Delivery Challans & Message Pharmacy Store
             </p>
           </div>
 
@@ -448,7 +448,7 @@ export default function SupplierDashboardPage() {
               type="button"
               onClick={refreshAll}
               className="p-2 rounded-full bg-white border border-slate-200 text-slate-700 hover:text-[#283566] cursor-pointer"
-              title="Refresh Portal Data"
+              title="Refresh Data"
             >
               <RefreshCw className={`w-4 h-4 ${ordersLoading ? "animate-spin" : ""}`} />
             </button>
@@ -481,7 +481,7 @@ export default function SupplierDashboardPage() {
                       {(statusCounts.pending ?? 0) + (statusCounts.confirmed ?? 0)}
                     </p>
                     <span className="text-xs font-semibold text-slate-500">
-                      Quote / Dispatch Action Needed
+                      Needs Price Quote or Shipping
                     </span>
                   </div>
                 </div>
@@ -492,7 +492,7 @@ export default function SupplierDashboardPage() {
                   </div>
                   <div>
                     <p className="text-2xl font-extrabold text-slate-900">{statusCounts.shipped ?? 0}</p>
-                    <span className="text-xs font-semibold text-slate-500">In Transit (Shipped)</span>
+                    <span className="text-xs font-semibold text-slate-500">On the Way (Shipped)</span>
                   </div>
                 </div>
 
@@ -677,7 +677,7 @@ export default function SupplierDashboardPage() {
                                   ? "Update Challan"
                                   : po.status === "pending" || po.status === "price_updated"
                                   ? "Edit Quote"
-                                  : "Inspect"}
+                                  : "View"}
                               </button>
                             </td>
                           </tr>
@@ -697,7 +697,7 @@ export default function SupplierDashboardPage() {
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
               <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
                 <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-[#283566]" /> Supplied Inventory Batches ({batches.length})
+                  <Layers className="w-4 h-4 text-[#283566]" /> Medicines You Supplied ({batches.length})
                 </h3>
               </div>
               <div className="overflow-x-auto">
@@ -760,7 +760,7 @@ export default function SupplierDashboardPage() {
                       required
                       value={msgSubject}
                       onChange={(e) => setMsgSubject(e.target.value)}
-                      placeholder="e.g. Stock availability / Dispatch schedule"
+                      placeholder="e.g. Stock available / Delivery timing"
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:border-[#283566]"
                     />
                   </div>
@@ -771,7 +771,7 @@ export default function SupplierDashboardPage() {
                       required
                       value={msgBody}
                       onChange={(e) => setMsgBody(e.target.value)}
-                      placeholder="Write directly to pharmacy purchasing team..."
+                      placeholder="Write directly to the pharmacy team..."
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:border-[#283566]"
                     />
                   </div>

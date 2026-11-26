@@ -145,10 +145,10 @@ export default function SuperAdminPaymentsPage() {
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
             <Receipt className="w-5 h-5 text-teal-700" />
-            <span>SaaS Payments, Webhooks &amp; GST Invoices Ledger</span>
+            <span>Payments &amp; GST Bills</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Inspect Razorpay transactions, record offline NEFT/RTGS enterprise payments, issue refunds &amp; print SAC 998314 GST invoices.
+            View Razorpay payments, add offline NEFT/Cheque payments, issue refunds &amp; print SAC 998314 GST invoices.
           </p>
         </div>
 
@@ -158,7 +158,7 @@ export default function SuperAdminPaymentsPage() {
             onClick={() => setOfflineOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" /> Record Offline NEFT / Cheque
+            <Plus className="w-3.5 h-3.5" /> Add Bank / Cheque Payment
           </button>
           <button
             type="button"
@@ -173,20 +173,20 @@ export default function SuperAdminPaymentsPage() {
       {/* KPI Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-          <div className="text-[11px] font-bold text-slate-500">Net Collected (Incl. GST)</div>
+          <div className="text-[11px] font-bold text-slate-500">Total Collected (With GST)</div>
           <div className="text-xl font-extrabold text-emerald-700 mt-1">{formatInr(summary?.netTotal || 0)}</div>
-          <div className="text-[10px] text-slate-500 mt-0.5">{summary?.capturedCount || 0} captured invoices</div>
+          <div className="text-[10px] text-slate-500 mt-0.5">{summary?.capturedCount || 0} paid bills</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-          <div className="text-[11px] font-bold text-slate-500">Net Taxable SaaS Base</div>
+          <div className="text-[11px] font-bold text-slate-500">Amount Before GST</div>
           <div className="text-xl font-extrabold text-slate-900 mt-1">{formatInr(summary?.netPreGst || 0)}</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-          <div className="text-[11px] font-bold text-slate-500">18% Output GST Collected</div>
+          <div className="text-[11px] font-bold text-slate-500">18% GST Collected</div>
           <div className="text-xl font-extrabold text-teal-700 mt-1">{formatInr(summary?.netGst || 0)}</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-          <div className="text-[11px] font-bold text-slate-500">Refunds &amp; Failed Charges</div>
+          <div className="text-[11px] font-bold text-slate-500">Refunds &amp; Failed Payments</div>
           <div className="text-xl font-extrabold text-rose-700 mt-1">{formatInr(summary?.totalRefunded || 0)}</div>
           <div className="text-[10px] text-slate-500 mt-0.5">
             {summary?.refundedCount || 0} refunded • {summary?.failedCount || 0} failed
@@ -202,10 +202,10 @@ export default function SuperAdminPaymentsPage() {
           className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-slate-50"
         >
           <option value="all">All Payment Statuses</option>
-          <option value="captured">Captured</option>
+          <option value="captured">Paid</option>
           <option value="failed">Failed</option>
           <option value="refunded">Refunded</option>
-          <option value="created">Pending / Created</option>
+          <option value="created">Pending</option>
         </select>
 
         <div className="relative w-64">
@@ -232,10 +232,10 @@ export default function SuperAdminPaymentsPage() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-                  <th className="py-3 px-4">Invoice No</th>
-                  <th className="py-3 px-3">Store Tenant</th>
-                  <th className="py-3 px-3">Plan &amp; Type</th>
-                  <th className="py-3 px-3 text-right">Taxable</th>
+                  <th className="py-3 px-4">Bill No</th>
+                  <th className="py-3 px-3">Pharmacy Store</th>
+                  <th className="py-3 px-3">Plan &amp; Mode</th>
+                  <th className="py-3 px-3 text-right">Before GST</th>
                   <th className="py-3 px-3 text-right">GST (18%)</th>
                   <th className="py-3 px-3 text-right">Total</th>
                   <th className="py-3 px-3">Status</th>
@@ -293,7 +293,7 @@ export default function SuperAdminPaymentsPage() {
                               : "bg-amber-50 text-amber-700"
                           }`}
                         >
-                          {pay.status}
+                          {pay.status === "captured" ? "Paid" : pay.status}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right space-x-1.5">
@@ -327,7 +327,7 @@ export default function SuperAdminPaymentsPage() {
       {webhooks.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-            Recent Idempotent Razorpay Webhook Deliveries
+            Recent Razorpay Payment Alerts (Webhooks)
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -377,7 +377,7 @@ export default function SuperAdminPaymentsPage() {
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-teal-700" />
-                SaaS Tax Invoice — {invoiceModal.invoiceNo}
+                GST Bill — {invoiceModal.invoiceNo}
               </h3>
               <div className="flex items-center gap-2">
                 <button
@@ -397,7 +397,7 @@ export default function SuperAdminPaymentsPage() {
                 <div>
                   <div className="font-extrabold text-sm">{platformCompany?.legalEntityName}</div>
                   <div className="text-slate-500">
-                    GSTIN: {platformCompany?.gstNo || "Registered SaaS Supplier"} • SAC:{" "}
+                    GSTIN: {platformCompany?.gstNo || "Registered Software Supplier"} • SAC:{" "}
                     {platformCompany?.sacCode || "998314"}
                   </div>
                 </div>
@@ -410,7 +410,7 @@ export default function SuperAdminPaymentsPage() {
                   <div className="font-mono text-[11px]">GSTIN: {invoiceModal.storeGst || "Unregistered"}</div>
                 </div>
                 <div className="text-right">
-                  <div>Taxable: {formatInr(invoiceModal.amountSubtotal)}</div>
+                  <div>Before GST: {formatInr(invoiceModal.amountSubtotal)}</div>
                   <div>GST (18%): {formatInr(invoiceModal.gstAmount)}</div>
                   <div className="font-extrabold text-sm mt-1">Total: {formatInr(invoiceModal.totalAmount)}</div>
                 </div>
@@ -431,14 +431,14 @@ export default function SuperAdminPaymentsPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-extrabold text-slate-900">Record Offline Enterprise Payment</h3>
+              <h3 className="text-sm font-extrabold text-slate-900">Record Bank / Cheque Payment</h3>
               <button type="button" onClick={() => setOfflineOpen(false)} className="text-slate-400">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleRecordOffline} className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Store Tenant</label>
+                <label className="block font-bold text-slate-700 mb-1">Pharmacy Store</label>
                 <select
                   required
                   value={offStoreId}

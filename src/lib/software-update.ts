@@ -367,7 +367,7 @@ export async function applyUpdateZip(
     for (const relPath of backedUpFiles) {
       try {
         const backupFile = path.join(snapshotDir, relPath);
-        const targetFile = path.join(rootDir, relPath);
+        const targetFile = path.join(/*turbopackIgnore: true*/ rootDir, relPath);
         if (fs.existsSync(backupFile)) {
           fs.copyFileSync(backupFile, targetFile);
         }
@@ -378,7 +378,7 @@ export async function applyUpdateZip(
     // Delete newly created files
     for (const relPath of createdFiles) {
       try {
-        const targetFile = path.join(rootDir, relPath);
+        const targetFile = path.join(/*turbopackIgnore: true*/ rootDir, relPath);
         if (fs.existsSync(targetFile)) {
           fs.unlinkSync(targetFile);
         }

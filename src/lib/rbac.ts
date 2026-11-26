@@ -68,8 +68,8 @@ export const ALL_ADMIN_PAGES = [
 export const ROLE_MATRIX: Record<SystemRole, RoleDefinition> = {
   admin: {
     role: "admin",
-    label: "Super Admin",
-    description: "Full unrestricted access to all store branches, settings, users, financials, and audit logs.",
+    label: "Store Owner (Admin)",
+    description: "Full access to all store branches, settings, staff, accounts, and activity logs.",
     defaultPermissions: [
       "view_cost_price",
       "manage_stock_adjustments",
@@ -106,7 +106,7 @@ export const ROLE_MATRIX: Record<SystemRole, RoleDefinition> = {
   pharmacist: {
     role: "pharmacist",
     label: "Pharmacist",
-    description: "Handles POS billing, prescription verification, medicine catalog, batches, and GRN inwarding.",
+    description: "Handles counter billing, prescriptions, medicines list, batches, and receiving stock.",
     defaultPermissions: [
       "manage_medicines",
       "manage_purchases",
@@ -136,7 +136,7 @@ export const ROLE_MATRIX: Record<SystemRole, RoleDefinition> = {
   staff: {
     role: "staff",
     label: "General Staff",
-    description: "Standard staff access following the reference staff page allow-list.",
+    description: "Standard staff access to daily billing, stock, and customer screens.",
     defaultPermissions: ["manage_medicines", "manage_purchases", "manage_customers"],
     allowedPages: STAFF_ALLOWED_PAGES,
     maxDiscountPercent: 10,

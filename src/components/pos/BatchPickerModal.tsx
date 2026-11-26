@@ -81,8 +81,8 @@ export function BatchPickerModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Select Alternative Batch (FEFO Override)"
-      description={`${medicineName} — Active Batches in ${activeBranch?.name || "Current Store"}`}
+      title="Choose Different Batch"
+      description={`${medicineName} — Available Batches in ${activeBranch?.name || "Current Store"}`}
       headerIcon={
         <div className="w-10 h-10 rounded-2xl bg-teal-50 border border-teal-200 text-[#1F4E5B] flex items-center justify-center">
           <Layers className="w-5 h-5" />
@@ -93,7 +93,7 @@ export function BatchPickerModal({
       <div className="space-y-4">
         {loading ? (
           <div className="py-12 text-center text-xs text-slate-500 font-medium">
-            Loading batches with FEFO priority...
+            Loading batches (earliest expiry first)...
           </div>
         ) : error ? (
           <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
@@ -135,7 +135,7 @@ export function BatchPickerModal({
                           {isFefoRecommended && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                               <Sparkles className="w-3 h-3" />
-                              FEFO Earliest
+                              Expires Earliest
                             </span>
                           )}
                           {isCurrent && (

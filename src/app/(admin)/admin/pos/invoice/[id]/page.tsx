@@ -111,7 +111,7 @@ function InvoicePrintContent({
               </span>
             </h1>
             <p className="text-[11px] text-slate-500">
-              {new Date(saleData.createdAt || Date.now()).toLocaleString()}
+              {(saleData.createdAt ? new Date(saleData.createdAt) : new Date()).toLocaleString()}
             </p>
           </div>
         </div>

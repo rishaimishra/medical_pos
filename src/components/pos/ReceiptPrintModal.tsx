@@ -38,8 +38,8 @@ export function ReceiptPrintModal({
     <Modal
       isOpen={isOpen}
       onClose={onNewSale || onClose}
-      title="Invoice Receipt & Printing Desk"
-      description={`Invoice: ${saleData.invoiceNo} — Completed Successfully`}
+      title="Print Bill Receipt"
+      description={`Bill: ${saleData.invoiceNo} — Saved Successfully`}
       headerIcon={
         <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
           <CheckCircle2 className="w-5 h-5" />
@@ -82,7 +82,7 @@ export function ReceiptPrintModal({
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Legal A4 Tax Invoice
+              A4 Size Tax Bill
             </button>
           </div>
 

@@ -9,27 +9,18 @@ import {
   QUOTA_RESOURCE_REGISTRY,
   SAAS_FEATURE_REGISTRY,
   buildEmptyFeatureFlags,
-  ensureDefaultPlansSeeded,
   parseFeaturesJson,
 } from "@/lib/saasFeatures";
 
 const ALLOWED_CYCLES = new Set(["monthly", "quarterly", "yearly", "lifetime"]);
 
 /**
- * MODULE 3.4.3: Super Admin Subscription Plans Collection & Seeding API (`/api/super-admin/plans`)
+ * MODULE 3.4.3: Super Admin Subscription Plans Collection API (`/api/super-admin/plans`)
  */
 export async function GET(req: NextRequest) {
   const auth = await verifySuperAdminRequest(req);
   if (!auth.authorized || !auth.session) {
     return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
-  }
-
-  const { searchParams } = new URL(req.url);
-  if (searchParams.get("autoSeed") === "1") {
-    const existing = await prisma.subscriptionPlan.count();
-    if (existing === 0) {
-      await ensureDefaultPlansSeeded();
-    }
   }
 
   try {
@@ -86,45 +77,6 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-
-    if (body.action === "seed_defaults") {
-      const seedRes = await ensureDefaultPlansSeeded();
-      let razorpaySyncedCount = 0;
-
-      if ((await isRazorpayConfiguredAsync()) && body.skipRazorpaySync !== true) {
-        const pendingPaidDefaults = await prisma.subscriptionPlan.findMany({
-          where: {
-            code: { in: ["STARTER", "GROWTH", "ENTERPRISE"] },
-            priceInr: { gt: 0 },
-            razorpaySyncStatus: { in: ["pending", "failed"] },
-          },
-          select: { id: true },
-        });
-        for (const p of pendingPaidDefaults) {
-          try {
-            const syncRes = await syncPlanToRazorpay(p.id);
-            if (syncRes.success && !syncRes.skipped) razorpaySyncedCount += 1;
-          } catch {
-            // Non-blocking: seeding succeeds even if Razorpay network call fails
-          }
-        }
-      }
-
-      await logPlatformAudit({
-        platformUserId: auth.session.platformUserId,
-        action: "SAAS_DEFAULT_PLANS_SEEDED",
-        entity: "subscription_plans",
-        details: { ...seedRes, razorpaySyncedCount },
-        ipAddress: ip,
-      });
-      return NextResponse.json({
-        success: true,
-        ...seedRes,
-        created: seedRes.createdCodes.length,
-        updated: 0,
-        razorpaySyncedCount,
-      });
-    }
 
     const code = String(body.code || "")
       .trim()

@@ -34,12 +34,12 @@ export function UpgradeRequiredModal() {
   const description =
     upgradeModal.customMessage ||
     (featureMeta
-      ? `${featureMeta.description} This capability is available starting on our ${featureMeta.recommendedTier} plan.`
+      ? `${featureMeta.description} This feature is available on the ${featureMeta.recommendedTier} plan and above.`
       : quotaMeta && upgradeModal.used !== undefined && upgradeModal.limit !== undefined
       ? `You have used ${upgradeModal.used} of ${upgradeModal.limit} ${quotaMeta.unit} allowed on ${
-          entitlements?.planName || "your current tier"
-        }. Upgrade to unlock higher capacity.`
-      : "This action is restricted on your current subscription tier or status. Please renew or upgrade your plan.");
+          entitlements?.planName || "your current plan"
+        }. Upgrade to get more limit.`
+      : "This feature is not available on your current plan. Please renew or upgrade your plan.");
 
   const isStoreAdmin = user?.role === "admin";
   const targetHref = upgradeModal.featureKey
@@ -63,7 +63,7 @@ export function UpgradeRequiredModal() {
             <div>
               <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/15 text-amber-200">
                 <Sparkles className="w-3 h-3" />
-                {featureMeta ? `${featureMeta.recommendedTier} Feature` : "Subscription Gate"}
+                {featureMeta ? `${featureMeta.recommendedTier} Plan Feature` : "Plan Upgrade Needed"}
               </span>
               <h3 className="text-base font-extrabold mt-1 leading-tight">{title}</h3>
             </div>
@@ -82,7 +82,7 @@ export function UpgradeRequiredModal() {
 
           <div className="p-3 rounded-2xl bg-[#EAF2F4] border border-slate-200 flex items-center justify-between">
             <div>
-              <p className="text-[10px] uppercase font-bold text-slate-500">Current Workspace Plan</p>
+              <p className="text-[10px] uppercase font-bold text-slate-500">Current Store Plan</p>
               <p className="font-extrabold text-[#1F4E5B] text-sm">
                 {entitlements?.planName || "Free Trial / Starter"}
               </p>
@@ -94,7 +94,7 @@ export function UpgradeRequiredModal() {
 
           {!isStoreAdmin ? (
             <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
-              <strong>Admin Approval Needed:</strong> Please contact your pharmacy Store Owner / Admin to upgrade or renew the subscription under{" "}
+              <strong>Store Owner Needed:</strong> Please ask your Pharmacy Owner / Admin to upgrade or renew your plan in{" "}
               <code className="font-mono">/admin/billing</code>.
             </div>
           ) : (

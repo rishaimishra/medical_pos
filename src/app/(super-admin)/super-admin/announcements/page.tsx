@@ -61,7 +61,7 @@ export default function SuperAdminAnnouncementsPage() {
         setPlans(json.plans || []);
       }
     } catch {
-      toast.error("Failed to fetch platform broadcasts");
+      toast.error("Failed to load announcements");
     } finally {
       setLoading(false);
     }
@@ -162,10 +162,10 @@ export default function SuperAdminAnnouncementsPage() {
       <div>
         <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
           <Megaphone className="w-5 h-5 text-teal-700" />
-          <span>Platform Broadcast Announcements</span>
+          <span>Announcements to Stores</span>
         </h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          Publish maintenance notices, compliance alerts, or feature updates directly into Store Admin Notification Bells.
+          Send important notices, maintenance alerts, or new update messages directly to Store Admin Notification Bells.
         </p>
       </div>
 
@@ -177,24 +177,24 @@ export default function SuperAdminAnnouncementsPage() {
         >
           <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
             <BellRing className="w-4 h-4 text-teal-700" />
-            <h2 className="text-sm font-extrabold text-slate-900">Compose Platform Broadcast</h2>
+            <h2 className="text-sm font-extrabold text-slate-900">Write New Announcement</h2>
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Announcement Headline</label>
+            <label className="block font-semibold text-slate-700 mb-1">Notice Title</label>
             <input
               type="text"
               maxLength={255}
               required
               value={form.title}
               onChange={(e) => setForm((s) => ({ ...s, title: e.target.value }))}
-              placeholder="e.g. Scheduled GST Portal Maintenance — Sunday 2 AM"
+              placeholder="e.g. Scheduled Maintenance — Sunday 2 AM"
               className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
             />
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Severity Level</label>
+            <label className="block font-semibold text-slate-700 mb-1">Importance Level</label>
             <div className="grid grid-cols-3 gap-2">
               {[
                 { id: "info", label: "Info", cls: "border-sky-300 bg-sky-50 text-sky-800" },
@@ -234,13 +234,13 @@ export default function SuperAdminAnnouncementsPage() {
               </select>
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Target Plan Tier</label>
+              <label className="block font-semibold text-slate-700 mb-1">Send to Which Plan</label>
               <select
                 value={form.targetPlanCode}
                 onChange={(e) => setForm((s) => ({ ...s, targetPlanCode: e.target.value }))}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
               >
-                <option value="">All Plan Tiers</option>
+                <option value="">All Plans</option>
                 {plans.map((p) => (
                   <option key={p.code} value={p.code}>
                     {p.name} ({p.code})
@@ -251,7 +251,7 @@ export default function SuperAdminAnnouncementsPage() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Auto-Expire At (Optional)</label>
+            <label className="block font-semibold text-slate-700 mb-1">Hide Automatically After (Optional)</label>
             <input
               type="datetime-local"
               value={form.expiresAt}
@@ -261,13 +261,13 @@ export default function SuperAdminAnnouncementsPage() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Broadcast Message</label>
+            <label className="block font-semibold text-slate-700 mb-1">Message Text</label>
             <textarea
               required
               rows={4}
               value={form.message}
               onChange={(e) => setForm((s) => ({ ...s, message: e.target.value }))}
-              placeholder="Write clear instructions or notice displayed inside Store Admin notification feeds..."
+              placeholder="Write clear notice or instructions for Store Admins..."
               className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
             />
           </div>
@@ -278,7 +278,7 @@ export default function SuperAdminAnnouncementsPage() {
             className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-teal-700 text-white font-semibold hover:bg-teal-800 disabled:opacity-50"
           >
             {publishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            Publish Broadcast
+            Send Announcement
           </button>
         </form>
 
@@ -286,18 +286,18 @@ export default function SuperAdminAnnouncementsPage() {
         <div className="lg:col-span-7 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-extrabold text-slate-900">
-              Published Broadcasts ({announcements.length})
+              Sent Announcements ({announcements.length})
             </h2>
           </div>
 
           {loading ? (
             <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-slate-400 text-xs">
               <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1 text-teal-700" />
-              Loading broadcasts...
+              Loading announcements...
             </div>
           ) : announcements.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-slate-400 text-xs">
-              No platform broadcasts published yet. Use the composer on the left to notify store admins.
+              No announcements sent yet. Use the form on the left to notify store owners.
             </div>
           ) : (
             announcements.map((a) => {

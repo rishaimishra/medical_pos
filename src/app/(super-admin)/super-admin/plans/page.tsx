@@ -4,27 +4,33 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   Archive,
-  CheckCircle2,
   CreditCard,
   Edit3,
   Layers,
   Loader2,
   Plus,
   RefreshCw,
-  Sparkles,
   Trash2,
   Users,
   X,
 } from "lucide-react";
 import { toast } from "@/stores/useToastStore";
 import type { FeatureMeta, QuotaMeta } from "@/lib/saasFeatures";
+import PlanDetailsCard from "@/components/saas/PlanDetailsCard";
 
 const BILLING_CYCLES = [
-  { value: "monthly", label: "Monthly" },
-  { value: "quarterly", label: "Quarterly" },
-  { value: "yearly", label: "Yearly" },
-  { value: "lifetime", label: "Lifetime / Custom" },
+  { value: "monthly", label: "Monthly (Every Month)" },
+  { value: "quarterly", label: "Quarterly (Every 3 Months)" },
+  { value: "yearly", label: "Yearly (Once a Year)" },
+  { value: "lifetime", label: "One-Time / Lifetime" },
 ];
+
+const FEATURE_CATEGORY_LABELS: Record<FeatureMeta["category"], string> = {
+  "Core POS & Stock": "Counter Billing & Stock",
+  "Portals & Messaging": "Branches, Portals & Chat",
+  "Compliance & Exports": "GST, Labels & Downloads",
+  "Analytics & Governance": "Profit, Accounts & Backups",
+};
 
 const FEATURE_CATEGORIES: FeatureMeta["category"][] = [
   "Core POS & Stock",
@@ -33,14 +39,8 @@ const FEATURE_CATEGORIES: FeatureMeta["category"][] = [
   "Analytics & Governance",
 ];
 
-function formatLimitLabel(limit: number, unit: string): string {
-  if (limit === -1) return "Unlimited";
-  return `${limit.toLocaleString("en-IN")} ${unit}`;
-}
-
 export default function SuperAdminPlansPage() {
   const [loading, setLoading] = useState(true);
-  const [seeding, setSeeding] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [syncingId, setSyncingId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -68,7 +68,7 @@ export default function SuperAdminPlansPage() {
         setQuotaRegistry(json.quotaRegistry || []);
       }
     } catch {
-      toast.error("Failed to fetch SaaS plan catalog");
+      toast.error("Could not load pricing plans");
     } finally {
       setLoading(false);
     }
@@ -77,32 +77,6 @@ export default function SuperAdminPlansPage() {
   useEffect(() => {
     loadPlans();
   }, [loadPlans]);
-
-  const handleSeedDefaults = async () => {
-    setSeeding(true);
-    try {
-      const res = await fetch("/api/super-admin/plans", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "seed_defaults" }),
-      });
-      const json = await res.json();
-      if (!json.success) {
-        toast.error(json.message || "Failed to seed plans");
-      } else {
-        const createdCount = json.created ?? json.createdCodes?.length ?? 0;
-        const updatedCount = json.updated ?? 0;
-        toast.success(
-          `4-tier blueprint synced (${createdCount} created, ${updatedCount} updated; ${json.totalPlans ?? 4} total).`
-        );
-        await loadPlans();
-      }
-    } catch {
-      toast.error("Failed to run default plan seeder");
-    } finally {
-      setSeeding(false);
-    }
-  };
 
   const openCreateModal = () => {
     const defaultFeatures: Record<string, boolean> = {};
@@ -191,7 +165,7 @@ export default function SuperAdminPlansPage() {
             ? syncState === "synced" && json.billingChanged
               ? "Plan updated & new version synced to Razorpay"
               : syncState === "pending" || syncState === "failed"
-              ? "Plan updated (Razorpay sync pending — run Reconcile All)"
+              ? "Plan updated (Razorpay sync pending — click Check & Sync with Razorpay)"
               : "Plan updated successfully"
             : `Plan '${json.plan?.code}' created`
         );
@@ -261,13 +235,13 @@ export default function SuperAdminPlansPage() {
       });
       const json = await res.json();
       if (json.success) {
-        toast.success(json.message || "Reconciled all plans with Razorpay");
+        toast.success(json.message || "Checked and synced all plans with Razorpay");
       } else {
-        toast.error(json.message || "Reconciliation reported sync issues");
+        toast.error(json.message || "Some plans could not sync with Razorpay");
       }
       await loadPlans();
     } catch {
-      toast.error("Failed to reconcile plans with Razorpay");
+      toast.error("Failed to sync plans with Razorpay");
     } finally {
       setReconciling(false);
     }
@@ -288,10 +262,10 @@ export default function SuperAdminPlansPage() {
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
             <Layers className="w-5 h-5 text-teal-700" />
-            <span>SaaS Subscription Plan Architect</span>
+            <span>Pricing Plans &amp; Features</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Design pricing tiers, configure 8 metered resource quotas, and toggle 16 pharmacy & portal capabilities.
+            Set plan prices, 8 usage limits, and choose which pharmacy features are included in each plan.
           </p>
         </div>
 
@@ -302,15 +276,7 @@ export default function SuperAdminPlansPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-teal-700 ${reconciling ? "animate-spin" : ""}`} />
-            Reconcile All with Razorpay
-          </button>
-          <button
-            onClick={handleSeedDefaults}
-            disabled={seeding}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50"
-          >
-            {seeding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-amber-600" />}
-            Seed Recommended 4 Tiers
+            Check &amp; Sync with Razorpay
           </button>
           <button
             onClick={openCreateModal}
@@ -326,105 +292,63 @@ export default function SuperAdminPlansPage() {
       {loading ? (
         <div className="bg-white border border-slate-200 rounded-xl p-16 text-center text-slate-400 text-xs">
           <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-teal-700" />
-          Loading subscription plans & feature matrix...
+          Loading pricing plans...
         </div>
       ) : plans.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-14 text-center space-y-3">
           <CreditCard className="w-10 h-10 text-slate-300 mx-auto" />
-          <h2 className="text-base font-bold text-slate-900">No Subscription Plans Configured</h2>
+          <h2 className="text-base font-bold text-slate-900">No Pricing Plans Created Yet</h2>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Seed the recommended 4-tier pharmacy SaaS blueprint (Free Trial, Starter, Growth, Enterprise) or build a custom tier from scratch.
+            Create your first pharmacy plan with custom price, usage limits, and included features.
           </p>
           <button
-            onClick={handleSeedDefaults}
-            disabled={seeding}
+            onClick={openCreateModal}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800"
           >
-            {seeding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-            Seed Recommended 4 Tiers
+            <Plus className="w-4 h-4" />
+            Create Custom Plan
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-          {plans.map((p) => {
-            const enabledCount = featureRegistry.filter((f) => Boolean(p.features?.[f.key])).length;
-            const totalFeat = featureRegistry.length || 16;
-
-            return (
-              <div
-                key={p.id}
-                className={`bg-white rounded-xl border p-4 shadow-xs flex flex-col justify-between space-y-4 ${
-                  !p.isActive
-                    ? "border-slate-200 opacity-70 bg-slate-50/50"
-                    : p.isRecommended
-                    ? "border-teal-600 ring-1 ring-teal-600/20"
-                    : "border-slate-200"
-                }`}
-              >
-                <div className="space-y-3">
-                  {/* Top Badges */}
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                      {p.code}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1">
-                      {p.isRecommended && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
-                          Recommended
-                        </span>
-                      )}
-                      {!p.isActive ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                          Archived
-                        </span>
-                      ) : !p.isPublic ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
-                          Private / Custom
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
-                          Public
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Name & Price */}
-                  <div>
-                    <h3 className="text-base font-extrabold text-slate-900">{p.name}</h3>
-                    {p.tagline && <p className="text-[11px] text-slate-500 mt-0.5">{p.tagline}</p>}
-                  </div>
-
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-2xl font-extrabold text-slate-900">
-                      ₹{Number(p.priceInr).toLocaleString("en-IN")}
-                    </span>
-                    <span className="text-xs text-slate-500 font-medium">
-                      / {p.intervalCount > 1 ? `${p.intervalCount}x ` : ""}
-                      {p.billingCycle}
-                    </span>
-                  </div>
-
-                  {/* Meta Pills: Trial & Razorpay Sync & Active Subs */}
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {plans.map((p) => (
+            <PlanDetailsCard
+              key={p.id}
+              plan={p}
+              featureRegistry={featureRegistry}
+              quotaRegistry={quotaRegistry}
+              isMuted={!p.isActive}
+              topRightBadges={
+                !p.isActive ? (
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                    Archived
+                  </span>
+                ) : !p.isPublic ? (
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                    Auto Trial Only
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Public
+                  </span>
+                )
+              }
+              metaSlot={
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-[11px] font-semibold">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700">
                       <Users className="w-3 h-3" /> {p.activeSubscribers} active ({p.totalSubscriptions} total)
                     </span>
-                    {p.trialDays > 0 && (
-                      <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
-                        {p.trialDays}d Trial
-                      </span>
-                    )}
                     <span
                       title={p.razorpaySyncError || p.razorpayPlanId || "Sync status"}
-                      className={`px-2 py-0.5 rounded uppercase ${
+                      className={`px-2.5 py-0.5 rounded-lg uppercase ${
                         p.razorpaySyncStatus === "synced"
-                          ? "bg-emerald-50 text-emerald-700"
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                           : p.razorpaySyncStatus === "failed"
-                          ? "bg-rose-50 text-rose-700"
+                          ? "bg-rose-50 text-rose-700 border border-rose-200"
                           : p.razorpaySyncStatus === "pending"
-                          ? "bg-amber-50 text-amber-700"
-                          : "bg-slate-100 text-slate-500"
+                          ? "bg-amber-50 text-amber-700 border border-amber-200"
+                          : "bg-slate-100 text-slate-500 border border-slate-200"
                       }`}
                     >
                       RZP: {p.razorpaySyncStatus}
@@ -435,49 +359,24 @@ export default function SuperAdminPlansPage() {
                         onClick={() => handleSyncOne(p)}
                         disabled={syncingId === p.id}
                         title="Sync or create fresh version on Razorpay"
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100 disabled:opacity-50 cursor-pointer"
                       >
-                        <RefreshCw className={`w-2.5 h-2.5 ${syncingId === p.id ? "animate-spin" : ""}`} />
+                        <RefreshCw className={`w-3 h-3 ${syncingId === p.id ? "animate-spin" : ""}`} />
                         {p.razorpaySyncStatus === "failed" ? "Retry Sync" : "Sync RZP"}
                       </button>
                     )}
                   </div>
-
-                  {/* 8 Quotas Summary */}
-                  <div className="border-t border-slate-100 pt-3 space-y-1.5">
-                    <div className="text-[10px] font-bold uppercase text-slate-400">
-                      Resource Quotas (8 Meters)
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
-                      {quotaRegistry.map((q) => (
-                        <div key={q.key} className="flex items-center justify-between text-slate-600 truncate">
-                          <span className="truncate pr-1">{q.label.replace(/^Max\s+/i, "")}:</span>
-                          <span className="font-bold text-slate-900 shrink-0">
-                            {formatLimitLabel(Number(p[q.key] ?? 0), q.unit)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Feature Count */}
-                  <div className="border-t border-slate-100 pt-2.5 flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-1 font-semibold text-teal-800">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" />
-                      {enabledCount} / {totalFeat} capabilities
-                    </span>
-                    <span className="text-[10px] text-slate-400">Order #{p.sortOrder}</span>
-                  </div>
+                  <span className="text-[10px] text-slate-400">Sort Order #{p.sortOrder}</span>
                 </div>
-
-                {/* Card Actions */}
-                <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
+              }
+              footerSlot={
+                <div className="flex items-center gap-2.5">
                   <button
                     onClick={() => openEditModal(p)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-extrabold text-slate-800 cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    Edit Plan
+                    Edit Plan, Price &amp; Features
                   </button>
                   <button
                     onClick={() => handleDeleteOrArchive(p)}
@@ -487,20 +386,26 @@ export default function SuperAdminPlansPage() {
                         ? "Archive plan (preserves existing subscriptions)"
                         : "Delete unused plan"
                     }
-                    className="inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:text-rose-700 hover:border-rose-200 disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 disabled:opacity-50 cursor-pointer"
                   >
                     {deletingId === p.id ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : p.totalSubscriptions > 0 || p.totalPayments > 0 ? (
-                      <Archive className="w-3.5 h-3.5" />
+                      <>
+                        <Archive className="w-3.5 h-3.5" />
+                        <span>Archive</span>
+                      </>
                     ) : (
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <>
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </>
                     )}
                   </button>
                 </div>
-              </div>
-            );
-          })}
+              }
+            />
+          ))}
         </div>
       )}
 
@@ -511,10 +416,10 @@ export default function SuperAdminPlansPage() {
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
               <div>
                 <h2 className="text-base font-extrabold text-slate-900">
-                  {editingPlan ? `Edit Plan — ${editingPlan.name} (${editingPlan.code})` : "Create Custom SaaS Plan"}
+                  {editingPlan ? `Edit Plan — ${editingPlan.name} (${editingPlan.code})` : "Create Custom Plan"}
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Configure billing, 8 resource limits (-1 = Unlimited), and 16 feature gates.
+                  Set the plan price, store limits, and choose which features are included.
                 </p>
               </div>
               <button
@@ -530,11 +435,11 @@ export default function SuperAdminPlansPage() {
                 <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 flex items-start gap-2">
                   <Users className="w-4 h-4 shrink-0 mt-0.5 text-indigo-600" />
                   <div>
-                    <strong>Live Subscriber Impact:</strong>{" "}
+                    <strong>Active Stores Impact:</strong>{" "}
                     <span className="font-extrabold">
-                      {editingPlan.activeSubscribers ?? 0} active store subscriber(s)
+                      {editingPlan.activeSubscribers ?? 0} active store(s)
                     </span>{" "}
-                    currently on <code className="font-mono">{editingPlan.code}</code> will immediately reflect updated feature gates and quota limits upon saving.
+                    using <code className="font-mono">{editingPlan.code}</code> will get the updated features and limits as soon as you save.
                   </div>
                 </div>
               )}
@@ -543,7 +448,7 @@ export default function SuperAdminPlansPage() {
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
                   <div>
-                    <strong>Razorpay Plan Versioning:</strong> Changing price or billing cycle automatically publishes a new immutable Razorpay Plan ID while preserving existing grandfathered subscribers on their prior cycle rate.
+                    <strong>New Razorpay Price Version:</strong> Changing the price or payment period creates a new Razorpay plan ID for new buyers. Existing stores keep their current price.
                   </div>
                 </div>
               )}
@@ -551,11 +456,11 @@ export default function SuperAdminPlansPage() {
               {/* Section 1: Pricing & Identity */}
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  1. Plan Identity & Billing
+                  1. Plan Name &amp; Pricing
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Plan Code</label>
+                    <label className="block font-semibold text-slate-700 mb-1">Plan ID Code *</label>
                     <input
                       type="text"
                       required
@@ -567,12 +472,15 @@ export default function SuperAdminPlansPage() {
                           code: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"),
                         }))
                       }
-                      placeholder="e.g. GROWTH_ANNUAL"
+                      placeholder="e.g. GROWTH_YEARLY"
                       className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono uppercase disabled:bg-slate-100 disabled:text-slate-500"
                     />
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Unique code in capital letters (cannot change after creating)
+                    </p>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Display Name</label>
+                    <label className="block font-semibold text-slate-700 mb-1">Plan Name *</label>
                     <input
                       type="text"
                       required
@@ -581,22 +489,28 @@ export default function SuperAdminPlansPage() {
                       placeholder="e.g. Growth Pharmacy"
                       className="w-full px-3 py-2 rounded-lg border border-slate-200"
                     />
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Shown on Home Page and Store Billing
+                    </p>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Tagline</label>
+                    <label className="block font-semibold text-slate-700 mb-1">Short Subtitle</label>
                     <input
                       type="text"
                       value={form.tagline}
                       onChange={(e) => setForm((s: any) => ({ ...s, tagline: e.target.value }))}
-                      placeholder="Short value proposition"
+                      placeholder="e.g. Best for 2-3 branch pharmacies"
                       className="w-full px-3 py-2 rounded-lg border border-slate-200"
                     />
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Short 1-line highlight shown below plan name
+                    </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                   <div className="col-span-2 sm:col-span-1">
-                    <label className="block font-semibold text-slate-700 mb-1">Cycle</label>
+                    <label className="block font-semibold text-slate-700 mb-1">Payment Repeat</label>
                     <select
                       value={form.billingCycle}
                       onChange={(e) => setForm((s: any) => ({ ...s, billingCycle: e.target.value }))}
@@ -610,7 +524,7 @@ export default function SuperAdminPlansPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Interval</label>
+                    <label className="block font-semibold text-slate-700 mb-1">Every (Count)</label>
                     <input
                       type="number"
                       min={1}
@@ -620,9 +534,10 @@ export default function SuperAdminPlansPage() {
                       }
                       className="w-full px-3 py-2 rounded-lg border border-slate-200"
                     />
+                    <p className="text-[10px] text-slate-400 mt-0.5">Usually 1</p>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Price (₹ INR)</label>
+                    <label className="block font-semibold text-slate-700 mb-1">Plan Price (₹) *</label>
                     <input
                       type="number"
                       min={0}
@@ -633,9 +548,10 @@ export default function SuperAdminPlansPage() {
                       }
                       className="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold"
                     />
+                    <p className="text-[10px] text-slate-400 mt-0.5">0 = Free (+18% GST)</p>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Setup Fee (₹)</label>
+                    <label className="block font-semibold text-slate-700 mb-1">Joining Fee (₹)</label>
                     <input
                       type="number"
                       min={0}
@@ -645,9 +561,10 @@ export default function SuperAdminPlansPage() {
                       }
                       className="w-full px-3 py-2 rounded-lg border border-slate-200"
                     />
+                    <p className="text-[10px] text-slate-400 mt-0.5">One-time (0 = None)</p>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Trial Days</label>
+                    <label className="block font-semibold text-slate-700 mb-1">Free Trial Days</label>
                     <input
                       type="number"
                       min={0}
@@ -657,25 +574,27 @@ export default function SuperAdminPlansPage() {
                       }
                       className="w-full px-3 py-2 rounded-lg border border-slate-200"
                     />
+                    <p className="text-[10px] text-slate-400 mt-0.5">0 = No free trial</p>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Sort Order</label>
+                    <label className="block font-semibold text-slate-700 mb-1">Display Order</label>
                     <input
                       type="number"
                       value={form.sortOrder}
                       onChange={(e) => setForm((s: any) => ({ ...s, sortOrder: Number(e.target.value) }))}
                       className="w-full px-3 py-2 rounded-lg border border-slate-200"
                     />
+                    <p className="text-[10px] text-slate-400 mt-0.5">Small number first</p>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Description</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Full Plan Description</label>
                   <input
                     type="text"
                     value={form.description}
                     onChange={(e) => setForm((s: any) => ({ ...s, description: e.target.value }))}
-                    placeholder="Optional detailed summary shown on pricing table"
+                    placeholder="Explain in simple words who this plan is best for (shown on Home Page & Billing)"
                     className="w-full px-3 py-2 rounded-lg border border-slate-200"
                   />
                 </div>
@@ -688,7 +607,7 @@ export default function SuperAdminPlansPage() {
                       onChange={(e) => setForm((s: any) => ({ ...s, isPublic: e.target.checked }))}
                       className="rounded border-slate-300 text-teal-700"
                     />
-                    Publicly Visible on Signup & Upgrade Page
+                    Show on Home Page &amp; Store Billing (Public)
                   </label>
                   <label className="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
                     <input
@@ -697,7 +616,7 @@ export default function SuperAdminPlansPage() {
                       onChange={(e) => setForm((s: any) => ({ ...s, isRecommended: e.target.checked }))}
                       className="rounded border-slate-300 text-teal-700"
                     />
-                    Highlight as Recommended
+                    Show &quot;Recommended&quot; Badge
                   </label>
                   <label className="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
                     <input
@@ -706,16 +625,21 @@ export default function SuperAdminPlansPage() {
                       onChange={(e) => setForm((s: any) => ({ ...s, isActive: e.target.checked }))}
                       className="rounded border-slate-300 text-teal-700"
                     />
-                    Active (Not Archived)
+                    Plan is Active (Uncheck to Hide)
                   </label>
                 </div>
               </div>
 
               {/* Section 2: 8 Quota Limits */}
               <div className="border-t border-slate-100 pt-5 space-y-3">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  2. Resource Quotas (8 Metered Limits)
-                </h3>
+                <div>
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                    2. Store Usage Limits (8 Items)
+                  </h3>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Set maximum counts for stores on this plan, or tick Unlimited for no limit.
+                  </p>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {quotaRegistry.map((q) => {
                     const val = Number(form[q.key] ?? 1);
@@ -765,7 +689,7 @@ export default function SuperAdminPlansPage() {
               {/* Section 3: 16-Feature Matrix Grouped by 4 Categories */}
               <div className="border-t border-slate-100 pt-5 space-y-4">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  3. Feature Entitlements Matrix ({featureRegistry.length} Capabilities)
+                  3. Included Features ({featureRegistry.length} Options)
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {FEATURE_CATEGORIES.map((category) => {
@@ -774,7 +698,7 @@ export default function SuperAdminPlansPage() {
                     return (
                       <div key={category} className="border border-slate-200 rounded-xl p-3.5 space-y-2.5">
                         <div className="text-[11px] font-extrabold text-teal-800 uppercase tracking-wide border-b border-slate-100 pb-1.5">
-                          {category}
+                          {FEATURE_CATEGORY_LABELS[category] || category}
                         </div>
                         <div className="space-y-2">
                           {items.map((feat) => {
@@ -840,7 +764,7 @@ export default function SuperAdminPlansPage() {
                   className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-teal-700 text-white font-semibold hover:bg-teal-800 disabled:opacity-50"
                 >
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  {editingPlan ? "Save Plan Changes" : "Create Plan"}
+                  {editingPlan ? "Save Plan Changes" : "Create Custom Plan"}
                 </button>
               </div>
             </form>

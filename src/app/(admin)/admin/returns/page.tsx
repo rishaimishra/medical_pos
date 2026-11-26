@@ -177,9 +177,9 @@ function ReturnsContent() {
   // Calculate live refund amount
   const totalRefundAmount = saleData
     ? saleData.items.reduce((sum, it) => {
-        const qty = returnQtys[it.saleItemId] || 0;
-        return sum + qty * it.unitRefundPrice;
-      }, 0)
+      const qty = returnQtys[it.saleItemId] || 0;
+      return sum + qty * it.unitRefundPrice;
+    }, 0)
     : 0;
 
   const totalReturnUnits = Object.values(returnQtys).reduce((a, b) => a + b, 0);
@@ -238,10 +238,10 @@ function ReturnsContent() {
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             <RotateCcw className="w-7 h-7 text-[#1F4E5B]" />
-            <span>Sales Returns & Refund Desk</span>
+            <span>Medicine Returns &amp; Refunds</span>
           </h1>
           <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Module 2.10 & 2.11: Invoice-linked returns, already-returned protection, restocking vs discard & credit notes
+            Return items from a past bill, put good items back in stock or mark damaged, and refund the customer
           </p>
         </div>
 
@@ -250,22 +250,20 @@ function ReturnsContent() {
           <button
             type="button"
             onClick={() => setActiveTab("process")}
-            className={`px-4 py-2 rounded-xl transition-all ${
-              activeTab === "process"
-                ? "bg-[#1F4E5B] text-white shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
+            className={`px-4 py-2 rounded-xl transition-all ${activeTab === "process"
+              ? "bg-[#1F4E5B] text-white shadow-xs"
+              : "text-slate-600 hover:text-slate-900"
+              }`}
           >
             Process New Return
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("history")}
-            className={`px-4 py-2 rounded-xl transition-all ${
-              activeTab === "history"
-                ? "bg-[#1F4E5B] text-white shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
+            className={`px-4 py-2 rounded-xl transition-all ${activeTab === "history"
+              ? "bg-[#1F4E5B] text-white shadow-xs"
+              : "text-slate-600 hover:text-slate-900"
+              }`}
           >
             Returns History & Credit Notes
           </button>
@@ -466,11 +464,10 @@ function ReturnsContent() {
                                       [it.saleItemId]: "restock",
                                     }))
                                   }
-                                  className={`px-2 py-1 rounded-lg border transition-all ${
-                                    action === "restock"
-                                      ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-                                  }`}
+                                  className={`px-2 py-1 rounded-lg border transition-all ${action === "restock"
+                                    ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                                    }`}
                                 >
                                   Restock (+Qty)
                                 </button>
@@ -483,11 +480,10 @@ function ReturnsContent() {
                                       [it.saleItemId]: "damaged_write_off",
                                     }))
                                   }
-                                  className={`px-2 py-1 rounded-lg border transition-all ${
-                                    action === "damaged_write_off"
-                                      ? "bg-rose-600 text-white border-rose-600 shadow-xs"
-                                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-                                  }`}
+                                  className={`px-2 py-1 rounded-lg border transition-all ${action === "damaged_write_off"
+                                    ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                                    }`}
                                 >
                                   Write-Off (Discard)
                                 </button>
@@ -538,11 +534,10 @@ function ReturnsContent() {
                           key={m.id}
                           type="button"
                           onClick={() => setRefundMethod(m.id as any)}
-                          className={`py-2 px-1 text-center rounded-xl text-xs font-bold border transition-all ${
-                            refundMethod === m.id
-                              ? "bg-[#1F4E5B] text-white border-[#1F4E5B] shadow-xs"
-                              : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                          }`}
+                          className={`py-2 px-1 text-center rounded-xl text-xs font-bold border transition-all ${refundMethod === m.id
+                            ? "bg-[#1F4E5B] text-white border-[#1F4E5B] shadow-xs"
+                            : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                            }`}
                         >
                           {m.label}
                         </button>
@@ -687,13 +682,12 @@ function ReturnsContent() {
                       </td>
                       <td className="py-3 px-4 text-center">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-                            ret.status === "processed"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : ret.status === "pending"
+                          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${ret.status === "processed"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : ret.status === "pending"
                               ? "bg-amber-100 text-amber-800"
                               : "bg-rose-100 text-rose-800"
-                          }`}
+                            }`}
                         >
                           {ret.status}
                         </span>

@@ -48,28 +48,28 @@ interface NavGroup {
 
 const SUPER_ADMIN_NAV: NavGroup[] = [
   {
-    group: "Control Panels",
+    group: "Main Menus",
     items: [
-      { id: "dashboard", label: "Executive Overview", href: "/super-admin/dashboard", icon: LayoutDashboard },
-      { id: "stores", label: "Stores Directory", href: "/super-admin/stores", icon: Building2 },
-      { id: "branches", label: "Branches Explorer", href: "/super-admin/branches", icon: GitBranch },
-      { id: "users", label: "Global Users & Roles", href: "/super-admin/users", icon: Users },
-      { id: "announcements", label: "Broadcasts", href: "/super-admin/announcements", icon: Megaphone },
+      { id: "dashboard", label: "Dashboard", href: "/super-admin/dashboard", icon: LayoutDashboard },
+      { id: "stores", label: "All Pharmacies", href: "/super-admin/stores", icon: Building2 },
+      { id: "branches", label: "All Branches", href: "/super-admin/branches", icon: GitBranch },
+      { id: "users", label: "All Users & Roles", href: "/super-admin/users", icon: Users },
+      { id: "announcements", label: "Announcements", href: "/super-admin/announcements", icon: Megaphone },
     ],
   },
   {
-    group: "Monetization & Billing",
+    group: "Plans & Billing",
     items: [
-      { id: "plans", label: "Plans & Razorpay Sync", href: "/super-admin/plans", icon: Layers },
-      { id: "subscriptions", label: "Store Subscriptions", href: "/super-admin/subscriptions", icon: CreditCard },
-      { id: "payments", label: "Payments & Invoices", href: "/super-admin/payments", icon: Receipt },
+      { id: "plans", label: "Pricing Plans", href: "/super-admin/plans", icon: Layers },
+      { id: "subscriptions", label: "Store Plans", href: "/super-admin/subscriptions", icon: CreditCard },
+      { id: "payments", label: "Payments & Bills", href: "/super-admin/payments", icon: Receipt },
     ],
   },
   {
-    group: "Intelligence & Governance",
+    group: "Reports & Settings",
     items: [
-      { id: "reports", label: "CEO Analytics & Reports", href: "/super-admin/reports", icon: BarChart3 },
-      { id: "audit", label: "Platform Audit Logs", href: "/super-admin/audit-logs", icon: Activity },
+      { id: "reports", label: "Reports & Profit", href: "/super-admin/reports", icon: BarChart3 },
+      { id: "audit", label: "Activity Logs", href: "/super-admin/audit-logs", icon: Activity },
       { id: "settings", label: "Platform Settings", href: "/super-admin/settings", icon: Settings },
     ],
   },
@@ -232,7 +232,7 @@ function SuperAdminLayoutInner({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen bg-[#0B1120] flex items-center justify-center text-slate-200">
         <div className="flex items-center gap-3 text-sm font-semibold">
           <Loader2 className="w-5 h-5 animate-spin text-teal-400" />
-          <span>Loading Platform Command Tower...</span>
+          <span>Loading CEO / Super Admin Panel...</span>
         </div>
       </div>
     );
@@ -295,7 +295,7 @@ function SuperAdminLayoutInner({ children }: { children: React.ReactNode }) {
               Medical POS Cloud
             </p>
             <p className="text-[10px] font-bold uppercase tracking-wider text-teal-400">
-              CEO Control Tower
+              CEO Control Panel
             </p>
           </div>
         </div>
@@ -346,7 +346,7 @@ function SuperAdminLayoutInner({ children }: { children: React.ReactNode }) {
             <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="w-5 h-5 text-teal-400" />
-                <span className="text-sm font-extrabold text-white">CEO Control Tower</span>
+                <span className="text-sm font-extrabold text-white">CEO Control Panel</span>
               </div>
               <button
                 type="button"
@@ -464,7 +464,7 @@ function SuperAdminLayoutInner({ children }: { children: React.ReactNode }) {
                           <div>
                             <p className="font-bold text-slate-800">{s.storeName || `Store #${s.id}`}</p>
                             <p className="text-[11px] text-slate-500">
-                              {[s.city, s.state, s.storeGst].filter(Boolean).join(" • ") || "Tenant Store"}
+                              {[s.city, s.state, s.storeGst].filter(Boolean).join(" • ") || "Pharmacy Store"}
                             </p>
                           </div>
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
@@ -641,7 +641,7 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
         <div className="min-h-screen bg-[#0B1120] flex items-center justify-center text-slate-200">
           <div className="flex items-center gap-3 text-sm font-semibold">
             <Loader2 className="w-5 h-5 animate-spin text-teal-400" />
-            <span>Loading Platform Command Tower...</span>
+            <span>Loading CEO / Super Admin Panel...</span>
           </div>
         </div>
       }

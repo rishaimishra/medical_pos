@@ -23,17 +23,17 @@ export const PANEL_RESET_META: Record<AuthPanel, PanelResetMeta> = {
     storeNameDefault: "Medical POS Pharmacy",
   },
   super_admin: {
-    label: "CEO / Super Admin Command Tower",
+    label: "CEO / Super Admin Panel",
     minPasswordLength: 8,
     storeNameDefault: "Medical POS Cloud",
   },
   customer: {
-    label: "Patient & Customer Portal",
+    label: "Customer & Patient Account",
     minPasswordLength: 6,
     storeNameDefault: "Medical POS Pharmacy",
   },
   supplier: {
-    label: "Supplier & Distributor Portal",
+    label: "Supplier Portal",
     minPasswordLength: 6,
     storeNameDefault: "Medical POS Pharmacy",
   },

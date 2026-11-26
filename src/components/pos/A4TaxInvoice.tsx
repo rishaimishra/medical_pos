@@ -223,7 +223,7 @@ export function A4TaxInvoice({
           <div className="flex justify-between">
             <span className="text-slate-600 font-medium">Invoice Date:</span>
             <span>
-              {new Date(saleData.createdAt || Date.now()).toLocaleDateString("en-IN", {
+              {(saleData.createdAt ? new Date(saleData.createdAt) : new Date()).toLocaleDateString("en-IN", {
                 day: "2-digit",
                 month: "short",
                 year: "numeric",
@@ -233,7 +233,7 @@ export function A4TaxInvoice({
           <div className="flex justify-between">
             <span className="text-slate-600 font-medium">Time of Supply:</span>
             <span>
-              {new Date(saleData.createdAt || Date.now()).toLocaleTimeString("en-IN", {
+              {(saleData.createdAt ? new Date(saleData.createdAt) : new Date()).toLocaleTimeString("en-IN", {
                 hour: "2-digit",
                 minute: "2-digit",
               })}

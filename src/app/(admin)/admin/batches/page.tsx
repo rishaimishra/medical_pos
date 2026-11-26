@@ -208,8 +208,8 @@ export default function BatchesAndExpiryPage() {
 
   useEffect(() => {
     // Sync with global header branch store if user changes active branch
-    if (activeBranch?.id && selectedBranch === "all") {
-      setSelectedBranch(activeBranch.id.toString());
+    if (activeBranch?.id) {
+      setSelectedBranch((prev) => (prev === "all" ? activeBranch.id.toString() : prev));
     }
   }, [activeBranch?.id]);
 
@@ -427,10 +427,10 @@ export default function BatchesAndExpiryPage() {
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2.5">
             <Layers className="w-6 h-6 text-[#0F6E56]" />
-            Multi-Batch Inventory & FEFO Expiry Management
+            Stock Batches &amp; Expiry Tracking
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Track manufacturer batches, FEFO first-expiry dispensing algorithms, multi-branch stock levels, and expiry alerts.
+            Track medicine batches, sell soon-expiring batches first, check stock by branch, and watch expiry alerts.
           </p>
         </div>
 
@@ -504,7 +504,7 @@ export default function BatchesAndExpiryPage() {
               </span>
             </div>
             <div className="text-xs text-slate-500 font-medium">
-              Critical (Return to Supplier Prompt)
+              Soon Expiring (Return to Supplier)
             </div>
           </div>
         </div>
@@ -522,7 +522,7 @@ export default function BatchesAndExpiryPage() {
               </span>
             </div>
             <div className="text-xs text-slate-500 font-medium">
-              Warning Expiry (Prioritize Dispensing)
+              Expiring Soon (Sell First)
             </div>
           </div>
         </div>
@@ -585,10 +585,10 @@ export default function BatchesAndExpiryPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold text-slate-500 mr-1 flex items-center gap-1">
-              <Filter className="w-3 h-3" /> Expiry Tier:
+              <Filter className="w-3 h-3" /> Expiry Status:
             </span>
             {[
-              { id: "all", label: "All Tiers" },
+              { id: "all", label: "All Batches" },
               { id: "expired", label: "Expired Only" },
               { id: "critical_30", label: "Critical (< 30d)" },
               { id: "warning_90", label: "Warning (< 90d)" },
@@ -646,12 +646,12 @@ export default function BatchesAndExpiryPage() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4">Medicine Catalog Item</th>
+                <th className="py-3 px-4">Medicine Name</th>
                 <th className="py-3 px-4">Batch Number</th>
                 <th className="py-3 px-4">Store Branch</th>
                 <th className="py-3 px-4 text-center">Available Quantity</th>
                 <th className="py-3 px-4">Expiry Date & Countdown</th>
-                <th className="py-3 px-4">Alert Tier</th>
+                <th className="py-3 px-4">Expiry Status</th>
                 <th className="py-3 px-4 text-right">Pricing (MRP)</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
@@ -661,7 +661,7 @@ export default function BatchesAndExpiryPage() {
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-slate-500">
                     <Loader2 className="w-6 h-6 animate-spin text-[#0F6E56] mx-auto mb-2" />
-                    <span>Loading multi-batch inventory...</span>
+                    <span>Loading medicine batches...</span>
                   </td>
                 </tr>
               ) : batches.length === 0 ? (
@@ -670,7 +670,7 @@ export default function BatchesAndExpiryPage() {
                     <Layers className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                     <p className="font-semibold">No batches found matching filter criteria.</p>
                     <p className="text-[11px] text-slate-400 mt-1">
-                      Try resetting your search query, branch selector, or expiry tier filter.
+                      Try clearing your search, branch, or expiry filter.
                     </p>
                   </td>
                 </tr>
@@ -766,7 +766,7 @@ export default function BatchesAndExpiryPage() {
                       <a
                         href={`/admin/adjustments?batchId=${batch.id}&medicineId=${batch.medicine.id}`}
                         className="inline-flex p-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
-                        title="Adjust Stock / Physical Reconciliation"
+                        title="Update Stock Count"
                       >
                         <SlidersHorizontal className="w-3.5 h-3.5" />
                       </a>
@@ -1046,7 +1046,7 @@ export default function BatchesAndExpiryPage() {
 
             <p className="text-xs text-slate-600 mb-4 leading-relaxed">
               Are you sure you want to delete batch{" "}
-              <strong className="text-slate-900 font-mono font-bold">"{deleteConfirmBatch.batchNo}"</strong> for{" "}
+              <strong className="text-slate-900 font-mono font-bold">&quot;{deleteConfirmBatch.batchNo}&quot;</strong> for{" "}
               <strong className="text-slate-900">{deleteConfirmBatch.medicine.name}</strong>?
               This action cannot be undone. Batches with historical sales or returns are protected and cannot be deleted.
             </p>

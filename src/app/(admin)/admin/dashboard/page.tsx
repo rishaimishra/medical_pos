@@ -178,7 +178,7 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeBranch?.id]);
+  }, [activeBranch]);
 
   useEffect(() => {
     fetchDashboard();
@@ -191,7 +191,7 @@ export default function AdminDashboardPage() {
   const rev = data?.revenueSummary;
   const po = data?.poStatusCounts;
   const sevenDay = data?.sevenDayChart || [];
-  const sixMonth = data?.sixMonthExpenseVsProfit || [];
+  const sixMonth = useMemo(() => data?.sixMonthExpenseVsProfit || [], [data?.sixMonthExpenseVsProfit]);
   const topMeds = data?.topMedicines30d || [];
   const recentSales = data?.recentSales || [];
 
@@ -259,7 +259,7 @@ export default function AdminDashboardPage() {
             {greetingText}, {displayName}!
           </h2>
           <p className="text-xs text-white/80 mt-0.5">
-            Real-time pharmacy net revenue (sales minus processed refunds) & COGS profitability overview.
+            Live net sales (after returns) and actual profit after purchase cost.
           </p>
         </div>
 
@@ -316,7 +316,7 @@ export default function AdminDashboardPage() {
                     {ov.expiringSoonCount > 0 ? `${ov.expiringSoonCount} batch(es) expiring within 30 days` : ""}
                   </p>
                   <p className="text-[11px] text-rose-700 mt-0.5">
-                    Review FEFO batches immediately to avoid expired stock dispensing and process supplier returns.
+                    Check soon-expiring batches right away so expired medicines are not sold and can be returned to suppliers.
                   </p>
                 </div>
               </div>
@@ -325,7 +325,7 @@ export default function AdminDashboardPage() {
                   href={ov.expiredCount > 0 ? "/admin/batches?tier=expired" : "/admin/batches?tier=critical_30"}
                   className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition"
                 >
-                  Inspect Batches
+                  Check Batches
                 </Link>
                 <button
                   type="button"
@@ -347,10 +347,10 @@ export default function AdminDashboardPage() {
                 </div>
                 <div>
                   <p className="text-xs font-extrabold text-amber-950">
-                    Low / Out-of-Stock Alert: {ov.outOfStockCount} medicine(s) out of stock, {ov.lowStockCount} below threshold ({ov.lowQtyThreshold} units)
+                    Low / Out-of-Stock Alert: {ov.outOfStockCount} medicine(s) out of stock, {ov.lowStockCount} below {ov.lowQtyThreshold} units
                   </p>
                   <p className="text-[11px] text-amber-800 mt-0.5">
-                    Raise purchase orders to replenish fast-moving stock before stockouts impact counter billing.
+                    Order more stock from suppliers before fast-selling medicines run out at the counter.
                   </p>
                 </div>
               </div>
@@ -381,7 +381,7 @@ export default function AdminDashboardPage() {
         <div className="bg-white rounded-2xl border border-emerald-200/80 p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Today Net Revenue
+              Today&apos;s Net Sales
             </span>
             <span className="p-2 rounded-xl bg-[#DDF3E8] text-[#1F4E5B]">
               <IndianRupee className="w-4 h-4" />
@@ -393,7 +393,7 @@ export default function AdminDashboardPage() {
           <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100">
             <span>{rev?.today.invoicesCount || 0} bills</span>
             <span className="font-bold text-emerald-700">
-              COGS Profit: {formatINR(rev?.today.grossProfit || 0)}
+              Profit: {formatINR(rev?.today.grossProfit || 0)}
             </span>
           </div>
         </div>
@@ -402,7 +402,7 @@ export default function AdminDashboardPage() {
         <div className="bg-white rounded-2xl border border-cyan-200/80 p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              This Month Net Revenue
+              This Month&apos;s Sales
             </span>
             <span className="p-2 rounded-xl bg-cyan-50 text-cyan-700">
               <TrendingUp className="w-4 h-4" />
@@ -423,7 +423,7 @@ export default function AdminDashboardPage() {
         <div className="bg-white rounded-2xl border border-indigo-200/80 p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Total Net Revenue
+              Total Net Sales
             </span>
             <span className="p-2 rounded-xl bg-indigo-50 text-indigo-700">
               <BarChart3 className="w-4 h-4" />
@@ -435,7 +435,7 @@ export default function AdminDashboardPage() {
           <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100">
             <span>{rev?.allTime.invoicesCount || 0} total bills</span>
             <span className="font-bold text-indigo-700">
-              COGS Profit: {formatINR(rev?.allTime.grossProfit || 0)}
+              Profit: {formatINR(rev?.allTime.grossProfit || 0)}
             </span>
           </div>
         </div>
@@ -444,7 +444,7 @@ export default function AdminDashboardPage() {
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Inventory Value (Cost)
+              Stock Value (Cost)
             </span>
             <span className="p-2 rounded-xl bg-slate-100 text-[#1F4E5B]">
               <Layers className="w-4 h-4" />
@@ -454,7 +454,7 @@ export default function AdminDashboardPage() {
             {loading && !data ? "..." : formatINR(ov?.inventoryCostValue || 0)}
           </p>
           <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100">
-            <span>{(ov?.totalStockUnits || 0).toLocaleString()} active units</span>
+            <span>{(ov?.totalStockUnits || 0).toLocaleString()} units in stock</span>
             <span className="font-bold text-slate-700">
               30d Sold: {ov?.soldUnits30d || 0}
             </span>
@@ -556,8 +556,8 @@ export default function AdminDashboardPage() {
         <div className="lg:col-span-6 bg-white rounded-2xl p-5 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="text-sm font-extrabold text-slate-800">Last 7 Days Net Revenue</h3>
-              <p className="text-[11px] text-slate-400">Daily net sales (after processed refunds) vs COGS profit</p>
+              <h3 className="text-sm font-extrabold text-slate-800">Last 7 Days Net Sales</h3>
+              <p className="text-[11px] text-slate-400">Daily net sales (after returns) vs actual profit</p>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-bold">
               <span className="inline-flex items-center gap-1.5 text-[#1F4E5B]">

@@ -521,10 +521,10 @@ export default function CustomersPage() {
           </div>
           <div>
             <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-              Patients & Customers Directory
+              Customers &amp; Patients
             </h1>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Customer master profiles, chronic refill reminders, and trusted Baki Khata credit tracking
+              Saved customers, monthly medicine refill reminders, and customer credit (Baki Khata)
             </p>
           </div>
         </div>
@@ -669,7 +669,7 @@ export default function CustomersPage() {
             }`}
           >
             <CreditCard className="w-4 h-4" />
-            <span>Customer Credit Ledger (Baki Khata)</span>
+            <span>Customer Baki Khata (Credit Book)</span>
             {summary.totalOutstandingDue > 0 && (
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-rose-100 text-rose-900 font-bold">
                 ₹{Math.round(summary.totalOutstandingDue)} Due
@@ -888,7 +888,7 @@ export default function CustomersPage() {
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               onClick={() => handleOpenLedger(c.id)}
-                              title="Baki Khata Credit Ledger"
+                              title="Customer Baki Khata"
                               className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
                             >
                               <CreditCard className="w-3.5 h-3.5" />
@@ -1160,7 +1160,7 @@ export default function CustomersPage() {
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-bold text-xs border border-indigo-200 transition-colors"
                           >
                             <CreditCard className="w-3.5 h-3.5" />
-                            <span>View Ledger / Settle</span>
+                            <span>View Khata / Pay</span>
                           </button>
                         </td>
                       </tr>
@@ -1595,7 +1595,7 @@ export default function CustomersPage() {
             {loadingLedger || !ledgerData ? (
               <div className="py-16 text-center text-slate-400">
                 <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2 text-indigo-600" />
-                <span>Loading ledger statement...</span>
+                <span>Loading customer khata...</span>
               </div>
             ) : (
               <div className="space-y-5 text-xs">
@@ -1680,7 +1680,7 @@ export default function CustomersPage() {
                   <div className="flex items-center justify-between">
                     <h4 className="font-extrabold text-indigo-950 flex items-center gap-1.5">
                       <CreditCard className="w-4 h-4 text-indigo-700" />
-                      <span>Record Due Settlement Payment</span>
+                      <span>Record Payment Received</span>
                     </h4>
                     {paymentSuccessMsg && (
                       <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">

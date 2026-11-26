@@ -1245,22 +1245,22 @@ export async function queryCeoBiReports(filters: CeoReportFilters = {}) {
   }> = [
     {
       key: "multiBranchManagement",
-      label: "Multi-Branch Operations (>1 Outlet)",
+      label: "Multiple Branches (>1 Store)",
       isAdopted: (sId) => branches.filter((b) => b.storeId === sId).length > 1,
     },
     {
       key: "supplierPortalAndGrn",
-      label: "Supplier Extranet & Purchase Orders",
+      label: "Supplier Portal & Purchase Orders",
       isAdopted: (sId) => (poCountByStore.get(sId) || 0) > 0 || (supMsgByStore.get(sId) || 0) > 0,
     },
     {
       key: "patientPortalAndRxQueue",
-      label: "Patient Rx Portal & Refill Queue",
+      label: "Customer Prescriptions & Messages",
       isAdopted: (sId) => (rxFootprintByStore.get(sId)?.totalMsgs || 0) > 0,
     },
     {
       key: "customDiscountsAndDayEndClose",
-      label: "Cash Drawer Z-Report & Promo Schemes",
+      label: "Day Close & Discount Offers",
       isAdopted: (sId) =>
         (closingCountByStore.get(sId) || 0) > 0 || (discCountByStore.get(sId) || 0) > 0,
     },

@@ -98,15 +98,15 @@ export function FeatureGate({
           {featMeta ? `${featMeta.recommendedTier} Plan Feature` : "Plan Upgrade Needed"}
         </span>
         <h3 className="text-lg font-extrabold text-slate-900">
-          {title || featMeta?.label || "Module Locked on Current Plan"}
+          {title || featMeta?.label || "Feature Not Available on Current Plan"}
         </h3>
         <p className="text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
           {!quotaAllowed && meter
-            ? `You have reached the maximum quota of ${meter.limit} ${meter.unit} (${meter.used}/${meter.limit}) on ${entitlements.planName}.`
+            ? `You have reached your limit of ${meter.limit} ${meter.unit} (${meter.used}/${meter.limit}) on ${entitlements.planName}.`
             : entitlements.isReadOnlyLocked
-            ? "Your pharmacy subscription is currently expired or suspended. Renew now to unlock full operations."
+            ? "Your store plan has ended or is paused. Renew your plan to continue using all features."
             : featMeta?.description ||
-              `Upgrade your ${entitlements.planName} subscription to unlock this workflow.`}
+              `Upgrade your ${entitlements.planName} plan to unlock this feature.`}
         </p>
       </div>
       <div className="pt-1 flex justify-center">

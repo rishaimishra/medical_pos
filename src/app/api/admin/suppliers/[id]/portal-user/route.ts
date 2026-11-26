@@ -104,7 +104,7 @@ export async function POST(
 
     const body = await req.json();
     let username = (body.username || "").trim().toLowerCase();
-    let email = (body.email || supplier.email || "").trim().toLowerCase();
+    const email = (body.email || supplier.email || "").trim().toLowerCase();
     let plainPassword = (body.password || "").trim();
     const sendEmail = body.sendEmail !== false;
 

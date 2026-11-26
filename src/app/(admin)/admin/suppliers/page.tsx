@@ -455,10 +455,10 @@ export default function SuppliersPage() {
           </div>
           <div>
             <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-              Suppliers & Wholesale Distributors
+              Suppliers &amp; Wholesalers
             </h1>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Manage medicine vendors, payment terms, accounts payable ledger, and supplier logins
+              Manage medicine suppliers, unpaid supplier bills, and supplier login accounts
             </p>
           </div>
         </div>
@@ -503,12 +503,12 @@ export default function SuppliersPage() {
         <div className="bg-white border border-amber-200/90 rounded-2xl p-5 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-xs font-bold text-amber-800 uppercase tracking-wider block">
-              Accounts Payable (Due)
+              Supplier Due (To Pay)
             </span>
             <span className="text-2xl font-extrabold text-amber-950 mt-1 block">
               ₹{summary.totalAccountsPayable.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
             </span>
-            <span className="text-[11px] text-amber-700 font-medium">Total unsettled vendor credit</span>
+            <span className="text-[11px] text-amber-700 font-medium">Total unpaid supplier balance</span>
           </div>
           <div className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center">
             <CreditCard className="w-5 h-5" />
@@ -699,7 +699,7 @@ export default function SuppliersPage() {
                       <div className="flex items-center justify-center gap-1.5">
                         <button
                           onClick={() => handleOpenLedger(sup)}
-                          title="View Accounts Payable Ledger & Record Payment"
+                          title="View Supplier Khata & Record Payment"
                           className="p-1.5 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-900 transition-colors"
                         >
                           <CreditCard className="w-3.5 h-3.5" />
@@ -1047,13 +1047,13 @@ export default function SuppliersPage() {
             <div className="space-y-2">
               <h4 className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
                 <History className="w-4 h-4 text-slate-500" />
-                <span>Transaction & Ledger History</span>
+                <span>Bills &amp; Payment History</span>
               </h4>
 
               {loadingLedger ? (
                 <div className="py-8 text-center text-slate-400">
                   <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#0F6E56]" />
-                  <span>Loading ledger...</span>
+                  <span>Loading payment history...</span>
                 </div>
               ) : !ledgerData?.ledger || ledgerData.ledger.length === 0 ? (
                 <div className="py-6 text-center text-slate-400 text-xs">
@@ -1181,7 +1181,7 @@ export default function SuppliersPage() {
                   {portalResult.emailSent && (
                     <div className="text-[11px] text-emerald-700 font-bold flex items-center gap-1">
                       <Send className="w-3 h-3" />
-                      <span>Onboarding email dispatched to supplier!</span>
+                      <span>Welcome login email sent to supplier!</span>
                     </div>
                   )}
                 </div>

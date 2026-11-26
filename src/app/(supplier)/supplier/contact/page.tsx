@@ -65,9 +65,9 @@ export default function SupplierContactPage() {
             <Mail className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-base font-extrabold">Contact Pharmacy Purchasing Desk</h1>
+            <h1 className="text-base font-extrabold">Message the Pharmacy Store</h1>
             <p className="text-xs text-indigo-100 mt-0.5">
-              Submit supply quotes, onboarding requests, or dispatch queries straight to Admin Inbox.
+              Send price quotes, join requests, or delivery questions straight to the pharmacy.
             </p>
           </div>
         </div>
@@ -144,7 +144,7 @@ export default function SupplierContactPage() {
                 required
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Write your message for pharmacy administration..."
+                placeholder="Write your message for the pharmacy team..."
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2"
               />
             </div>
@@ -155,7 +155,7 @@ export default function SupplierContactPage() {
               className="w-full py-2.5 rounded-xl bg-[#283566] hover:bg-[#1c264a] text-white font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
-              {submitting ? "Sending Inquiry..." : "Send to Pharmacy Inbox"}
+              {submitting ? "Sending..." : "Send Message to Pharmacy"}
             </button>
           </form>
         </div>

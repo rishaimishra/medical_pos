@@ -519,8 +519,8 @@ export async function POST(req: NextRequest | Request) {
       let parsedSplits: any = null;
       let creditAmount = 0;
       let effectiveUpiRef = upiRef || null;
-      let effectiveCardAuth = cardAuthCode ? String(cardAuthCode).trim().slice(0, 100) : null;
-      let effectiveCardLast4 = cardLast4 ? String(cardLast4).trim().slice(0, 4) : null;
+      const effectiveCardAuth = cardAuthCode ? String(cardAuthCode).trim().slice(0, 100) : null;
+      const effectiveCardLast4 = cardLast4 ? String(cardLast4).trim().slice(0, 4) : null;
       let effectiveChequeNo = chequeNo || null;
       let effectiveChequeBank = chequeBank || null;
       let effectiveChequeDate: Date | null = null;

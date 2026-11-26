@@ -90,7 +90,7 @@ const STANDARDIZED_REASONS = [
   "Breakage/Spillage",
   "Expired Discard",
   "Supplier Return",
-  "Physical Audit Variance",
+  "Shelf Count Difference",
   "Inter-Branch Stock Transfer",
   "Correction / Mistake",
   "Customer Return to Stock",
@@ -398,10 +398,10 @@ function AdjustmentsContent() {
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                Stock Adjustments & Physical Audit
+                Stock Adjustments &amp; Transfers
               </h1>
               <p className="text-sm text-muted-foreground">
-                Reconcile physical counts, record damage write-offs, and manage inter-branch stock transfers
+                Fix stock counts, record damaged or expired stock, and transfer stock between branches
               </p>
             </div>
           </div>
@@ -432,7 +432,7 @@ function AdjustmentsContent() {
         <div className="p-4 rounded-xl border border-border/80 bg-card shadow-sm hover:border-primary/30 transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Total Operations
+              Total Changes
             </span>
             <div className="p-2 rounded-lg bg-blue-500/10 text-blue-500">
               <History className="h-4 w-4" />
@@ -442,7 +442,7 @@ function AdjustmentsContent() {
             <span className="text-2xl font-bold tracking-tight text-foreground">
               {summary.totalAdjustments}
             </span>
-            <span className="text-xs text-muted-foreground">reconciliation records</span>
+            <span className="text-xs text-muted-foreground">stock adjustment records</span>
           </div>
         </div>
 
@@ -450,7 +450,7 @@ function AdjustmentsContent() {
         <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              Net Stock Inward (+)
+              Stock Added (+)
             </span>
             <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-500">
               <ArrowUpRight className="h-4 w-4" />
@@ -460,7 +460,7 @@ function AdjustmentsContent() {
             <span className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
               +{summary.netUnitsAdded}
             </span>
-            <span className="text-xs text-emerald-600/80 dark:text-emerald-400/80">units added to inventory</span>
+            <span className="text-xs text-emerald-600/80 dark:text-emerald-400/80">units added to stock</span>
           </div>
         </div>
 
@@ -468,7 +468,7 @@ function AdjustmentsContent() {
         <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-              Net Stock Outward (-)
+              Stock Removed (-)
             </span>
             <div className="p-2 rounded-lg bg-rose-500/10 text-rose-500">
               <ArrowDownLeft className="h-4 w-4" />
@@ -478,7 +478,7 @@ function AdjustmentsContent() {
             <span className="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400">
               -{summary.netUnitsRemoved}
             </span>
-            <span className="text-xs text-rose-600/80 dark:text-rose-400/80">units written off / adjusted</span>
+            <span className="text-xs text-rose-600/80 dark:text-rose-400/80">units removed</span>
           </div>
         </div>
 
@@ -486,7 +486,7 @@ function AdjustmentsContent() {
         <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-              Damage / Expired Discards
+              Damaged / Expired
             </span>
             <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500">
               <AlertTriangle className="h-4 w-4" />
@@ -575,7 +575,7 @@ function AdjustmentsContent() {
         <div className="flex flex-wrap items-center gap-3 pt-2.5 border-t border-border/60">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-semibold">
             <Calendar className="h-3.5 w-3.5" />
-            <span>Audit Date Range:</span>
+            <span>Date Range:</span>
           </div>
 
           <div className="flex items-center gap-1.5 text-xs">
@@ -632,7 +632,7 @@ function AdjustmentsContent() {
                 <th className="py-3 px-4">Batch Number</th>
                 <th className="py-3 px-4 text-center">Type</th>
                 <th className="py-3 px-4 text-right">Adjustment</th>
-                <th className="py-3 px-4 text-center">Stock Trajectory</th>
+                <th className="py-3 px-4 text-center">Stock Change</th>
                 <th className="py-3 px-4">Reason & Notes</th>
                 <th className="py-3 px-4">Authorized By</th>
               </tr>
@@ -643,7 +643,7 @@ function AdjustmentsContent() {
                   <td colSpan={9} className="py-12 text-center text-muted-foreground">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                      <span>Loading stock adjustments audit trail...</span>
+                      <span>Loading stock adjustment history...</span>
                     </div>
                   </td>
                 </tr>
@@ -665,7 +665,7 @@ function AdjustmentsContent() {
                       <p className="text-xs text-muted-foreground">
                         {debouncedSearch
                           ? "Try modifying your search or clearing active filters."
-                          : "Perform a new stock adjustment or physical audit reconciliation."}
+                          : "Add a stock change or update stock after counting shelves."}
                       </p>
                     </div>
                   </td>
@@ -888,7 +888,7 @@ function AdjustmentsContent() {
                   required
                   className="w-full py-2 px-3 text-sm rounded-lg border border-border/80 bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 >
-                  <option value="">-- Choose Medicine from Catalog --</option>
+                  <option value="">-- Choose Medicine --</option>
                   {medicinesList.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name} ({m.genericName || m.company}) • [{m.category}]
@@ -1071,7 +1071,7 @@ function AdjustmentsContent() {
                   value={adjNotes}
                   onChange={(e) => setAdjNotes(e.target.value)}
                   rows={2}
-                  placeholder="e.g., Shattered 2 bottles during shelf restocking; or routine monthly inventory audit reconciliation."
+                  placeholder="e.g., Broke 2 bottles while placing stock, or monthly shelf count update."
                   className="w-full py-2 px-3 text-sm rounded-lg border border-border/80 bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
                 />
               </div>

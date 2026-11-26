@@ -101,10 +101,10 @@ export default function SuperAdminReportsPage() {
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-teal-700" />
-            <span>CEO Executive BI Reports, MRR Bridge &amp; P&amp;L Analytics</span>
+            <span>Reports, Profit &amp; Store Summary</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            12-month SaaS MRR movement, SAC {tax?.sacCode || "998314"} tax liability, cross-store retail P&amp;L leaderboards, inventory risk &amp; 7-tab Excel board pack.
+            12-month plan income, SAC {tax?.sacCode || "998314"} GST tax summary, store profit rankings, stock risk &amp; 7-sheet Excel export.
           </p>
         </div>
 
@@ -114,7 +114,7 @@ export default function SuperAdminReportsPage() {
             onClick={() => triggerExport("xlsx", "board_pack")}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" /> Export 7-Sheet Board Pack (.xlsx)
+            <FileSpreadsheet className="w-3.5 h-3.5" /> Download Full Excel (.xlsx)
           </button>
           <button
             type="button"
@@ -185,7 +185,7 @@ export default function SuperAdminReportsPage() {
           </select>
         </div>
         <div>
-          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Plan Tier</label>
+          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Store Plan</label>
           <select
             value={planCodeFilter}
             onChange={(e) => setPlanCodeFilter(e.target.value)}
@@ -200,7 +200,7 @@ export default function SuperAdminReportsPage() {
           </select>
         </div>
         <div>
-          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Store Scope</label>
+          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Store</label>
           <select
             value={storeFilter}
             onChange={(e) => {
@@ -218,7 +218,7 @@ export default function SuperAdminReportsPage() {
           </select>
         </div>
         <div>
-          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Branch Scope</label>
+          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Branch</label>
           <select
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
@@ -241,12 +241,12 @@ export default function SuperAdminReportsPage() {
             onChange={(e) => setSortBy(e.target.value)}
             className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-semibold"
           >
-            <option value="gmv">Gross Retail GMV</option>
+            <option value="gmv">Total Sales</option>
             <option value="profit">Net Profit</option>
-            <option value="invoices">Invoices Volume</option>
-            <option value="stockValue">Inventory Valuation</option>
-            <option value="adoption">Portal Adoption Score</option>
-            <option value="growth">Period Growth %</option>
+            <option value="invoices">Number of Bills</option>
+            <option value="stockValue">Stock Value</option>
+            <option value="adoption">Feature Usage Score</option>
+            <option value="growth">Sales Growth %</option>
           </select>
         </div>
       </div>
@@ -255,31 +255,31 @@ export default function SuperAdminReportsPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
           <div className="text-[11px] font-bold text-slate-500 flex items-center justify-between">
-            <span>Normalized Active MRR</span>
+            <span>Monthly Plan Income</span>
             <TrendingUp className="w-4 h-4 text-teal-700" />
           </div>
           <div className="text-2xl font-extrabold text-slate-900 mt-1">{formatInr(kpis?.currentMrr || 0)}</div>
-          <div className="text-[11px] text-slate-500 mt-0.5">ARR Run Rate: {formatInr(kpis?.currentArr || 0)}</div>
+          <div className="text-[11px] text-slate-500 mt-0.5">Yearly Rate: {formatInr(kpis?.currentArr || 0)}</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-          <div className="text-[11px] font-bold text-slate-500">Period SaaS GST Liability (18%)</div>
+          <div className="text-[11px] font-bold text-slate-500">GST to Pay (18%)</div>
           <div className="text-2xl font-extrabold text-teal-700 mt-1">{formatInr(tax?.netGstLiability || 0)}</div>
           <div className="text-[11px] text-slate-500 mt-0.5">
-            Taxable Net: {formatInr(tax?.netTaxableLiability || 0)} • SAC {tax?.sacCode || "998314"}
+            Before GST: {formatInr(tax?.netTaxableLiability || 0)} • SAC {tax?.sacCode || "998314"}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-          <div className="text-[11px] font-bold text-slate-500">Consolidated Retail Net Sales</div>
+          <div className="text-[11px] font-bold text-slate-500">All Stores Net Sales</div>
           <div className="text-2xl font-extrabold text-slate-900 mt-1">{formatInr(pnl?.netRevenue || 0)}</div>
           <div className="text-[11px] text-slate-500 mt-0.5">
             {pnl?.invoicesCount || 0} bills • Net Profit: {formatInr(pnl?.netProfit || 0)}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-          <div className="text-[11px] font-bold text-slate-500">Risk &amp; Credit Exposure</div>
+          <div className="text-[11px] font-bold text-slate-500">Expired Stock &amp; Credit Due</div>
           <div className="text-2xl font-extrabold text-rose-700 mt-1">{formatInr(risk?.totalExpiredValue || 0)}</div>
           <div className="text-[11px] text-slate-500 mt-0.5">
-            Baki Due: {formatInr(risk?.totalCustomerBakiDue || 0)} • H/H1 Doc: {risk?.scheduleCompliancePct ?? 100}%
+            Baki Due: {formatInr(risk?.totalCustomerBakiDue || 0)} • H/H1 Rx Records: {risk?.scheduleCompliancePct ?? 100}%
           </div>
         </div>
       </div>
@@ -287,10 +287,10 @@ export default function SuperAdminReportsPage() {
       {/* Report Tabs */}
       <div className="flex flex-wrap gap-2 bg-white border border-slate-200 p-1.5 rounded-2xl w-fit text-xs font-bold">
         {[
-          { id: "saas_mrr", label: "SaaS Revenue & 12M MRR Bridge", icon: Layers },
-          { id: "stores_branches", label: "Store & Branch P&L Leaderboards", icon: Building2 },
-          { id: "risk_compliance", label: "Inventory Risk & Compliance", icon: AlertTriangle },
-          { id: "capacity_adoption", label: "Storage & Feature Adoption", icon: Database },
+          { id: "saas_mrr", label: "Plan Income & 12-Month Trend", icon: Layers },
+          { id: "stores_branches", label: "Store & Branch Profit Ranking", icon: Building2 },
+          { id: "risk_compliance", label: "Stock Risk & Medicine Records", icon: AlertTriangle },
+          { id: "capacity_adoption", label: "Storage & Feature Usage", icon: Database },
         ].map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -313,7 +313,7 @@ export default function SuperAdminReportsPage() {
       {loading && !report ? (
         <div className="bg-white border border-slate-200 rounded-2xl py-20 flex flex-col items-center justify-center text-slate-400">
           <Loader2 className="w-7 h-7 animate-spin text-teal-700 mb-2" />
-          <p className="text-xs font-semibold">Aggregating multi-tenant BI analytics...</p>
+          <p className="text-xs font-semibold">Loading report numbers...</p>
         </div>
       ) : (
         <>
@@ -324,14 +324,14 @@ export default function SuperAdminReportsPage() {
               <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-extrabold text-slate-900">
-                    Trailing 12-Month MRR Movement &amp; SaaS Collections Bridge
+                    Last 12 Months Plan Income &amp; Collections
                   </h2>
                   <button
                     type="button"
                     onClick={() => triggerExport("csv", "mrr")}
                     className="text-xs font-bold text-teal-700 hover:underline cursor-pointer"
                   >
-                    Download MRR CSV
+                    Download Monthly CSV
                   </button>
                 </div>
 
@@ -361,13 +361,13 @@ export default function SuperAdminReportsPage() {
                     <thead>
                       <tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
                         <th className="py-2.5">Month</th>
-                        <th className="py-2.5 text-right">New MRR</th>
-                        <th className="py-2.5 text-right">Expansion</th>
-                        <th className="py-2.5 text-right">Churned</th>
-                        <th className="py-2.5 text-right">Ending MRR</th>
-                        <th className="py-2.5 text-right">Taxable Sales</th>
+                        <th className="py-2.5 text-right">New Income</th>
+                        <th className="py-2.5 text-right">Upgrades</th>
+                        <th className="py-2.5 text-right">Cancelled</th>
+                        <th className="py-2.5 text-right">Month End</th>
+                        <th className="py-2.5 text-right">Before GST</th>
                         <th className="py-2.5 text-right">GST 18%</th>
-                        <th className="py-2.5 text-right">Net Collected</th>
+                        <th className="py-2.5 text-right">Total Collected</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -395,7 +395,7 @@ export default function SuperAdminReportsPage() {
               {/* Plan Tier Breakdown + Razorpay Settlement Tax Summary */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <div className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-                  <h2 className="text-sm font-extrabold text-slate-900">Plan Tier MRR Share &amp; Conversion</h2>
+                  <h2 className="text-sm font-extrabold text-slate-900">Income Share by Plan &amp; Trial Conversion</h2>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
@@ -403,10 +403,10 @@ export default function SuperAdminReportsPage() {
                           <th className="py-2">Plan</th>
                           <th className="py-2 text-right">Paid</th>
                           <th className="py-2 text-right">Trials</th>
-                          <th className="py-2 text-right">MRR</th>
-                          <th className="py-2 text-right">MRR %</th>
-                          <th className="py-2 text-right">Avg Tenure</th>
-                          <th className="py-2 text-right">Conv %</th>
+                          <th className="py-2 text-right">Monthly</th>
+                          <th className="py-2 text-right">Share %</th>
+                          <th className="py-2 text-right">Avg Days</th>
+                          <th className="py-2 text-right">Paid %</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -436,38 +436,38 @@ export default function SuperAdminReportsPage() {
                 <div className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 space-y-3 text-xs">
                   <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-teal-700" />
-                    Platform GSTR-1 SaaS Tax Summary
+                    GST Tax Summary
                   </h2>
                   <div className="space-y-2 bg-slate-50 rounded-xl p-3.5 border border-slate-100">
                     <div className="flex justify-between">
-                      <span className="text-slate-600">Legal Entity:</span>
+                      <span className="text-slate-600">Company Name:</span>
                       <strong className="text-slate-900">{tax?.legalEntityName}</strong>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600">SAC Classification:</span>
+                      <span className="text-slate-600">Tax Code (SAC):</span>
                       <strong className="font-mono">{tax?.sacCode || "998314"} (18%)</strong>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600">Taxable Base (Net):</span>
+                      <span className="text-slate-600">Amount Before GST:</span>
                       <strong className="font-mono">{formatInr(tax?.netTaxableLiability || 0)}</strong>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600">Output CGST (9%) + SGST (9%):</span>
+                      <span className="text-slate-600">CGST (9%) + SGST (9%):</span>
                       <strong className="font-mono">
                         {formatInr(tax?.cgstOutput || 0)} + {formatInr(tax?.sgstOutput || 0)}
                       </strong>
                     </div>
                     <div className="flex justify-between border-t border-slate-200 pt-2">
-                      <span className="font-bold text-slate-800">Net Payable SaaS Total:</span>
+                      <span className="font-bold text-slate-800">Total Collected (With GST):</span>
                       <strong className="font-mono text-teal-700">{formatInr(tax?.netTotalCollected || 0)}</strong>
                     </div>
                   </div>
                   <div className="text-[11px] text-slate-500 space-y-1">
                     <div>
-                      Razorpay Gateway: <strong>{formatInr(tax?.razorpayCapturedTotal || 0)}</strong>
+                      Online Payments (Razorpay): <strong>{formatInr(tax?.razorpayCapturedTotal || 0)}</strong>
                     </div>
                     <div>
-                      Offline Bank NEFT/Cheque: <strong>{formatInr(tax?.offlineCapturedTotal || 0)}</strong>
+                      Bank / Cheque Payments: <strong>{formatInr(tax?.offlineCapturedTotal || 0)}</strong>
                     </div>
                     <div>
                       Refund Deductions ({tax?.refundedCount || 0}):{" "}
@@ -505,7 +505,7 @@ export default function SuperAdminReportsPage() {
                   <div className="text-lg font-extrabold mt-0.5">{formatInr(pnl?.operatingExpenses || 0)}</div>
                 </div>
                 <div>
-                  <div className="text-slate-500 font-bold">Consolidated Net Profit</div>
+                  <div className="text-slate-500 font-bold">Total Net Profit</div>
                   <div className="text-lg font-extrabold text-emerald-700 mt-0.5">{formatInr(pnl?.netProfit || 0)}</div>
                 </div>
               </div>
@@ -547,20 +547,20 @@ export default function SuperAdminReportsPage() {
               {/* Store Leaderboard Table */}
               <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
                 <h2 className="text-sm font-extrabold text-slate-900">
-                  Cross-Store Retail Leaderboard &amp; P&amp;L Matrix
+                  Store Ranking &amp; Profit Summary
                 </h2>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-                        <th className="py-2.5">Store Tenant</th>
+                        <th className="py-2.5">Pharmacy Store</th>
                         <th className="py-2.5">Plan</th>
                         <th className="py-2.5 text-right">Bills</th>
-                        <th className="py-2.5 text-right">Gross GMV</th>
-                        <th className="py-2.5 text-right">Avg Basket</th>
+                        <th className="py-2.5 text-right">Total Sales</th>
+                        <th className="py-2.5 text-right">Avg Bill</th>
                         <th className="py-2.5 text-right">Net Profit</th>
                         <th className="py-2.5 text-right">Stock Val</th>
-                        <th className="py-2.5 text-right">Portal Score</th>
+                        <th className="py-2.5 text-right">Usage Score</th>
                         <th className="py-2.5 text-right">Growth %</th>
                       </tr>
                     </thead>
@@ -614,7 +614,7 @@ export default function SuperAdminReportsPage() {
                       <tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
                         <th className="py-2.5">Branch Outlet</th>
                         <th className="py-2.5">Parent Store</th>
-                        <th className="py-2.5">DL / GSTIN Compliance</th>
+                        <th className="py-2.5">License &amp; GST Status</th>
                         <th className="py-2.5 text-right">Bills</th>
                         <th className="py-2.5 text-right">Net Revenue</th>
                         <th className="py-2.5 text-right">Margin %</th>
@@ -697,11 +697,11 @@ export default function SuperAdminReportsPage() {
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-                      <th className="py-2.5">Store Tenant</th>
+                      <th className="py-2.5">Pharmacy Store</th>
                       <th className="py-2.5 text-right">Expired Val</th>
                       <th className="py-2.5 text-right">&lt;=30d Batches</th>
                       <th className="py-2.5 text-right">Dead Stock 90d</th>
-                      <th className="py-2.5 text-right">H/H1 Rx Compliance</th>
+                      <th className="py-2.5 text-right">Schedule H/H1 Records</th>
                       <th className="py-2.5 text-right">Baki Receivable</th>
                       <th className="py-2.5 text-right">Supplier Payable</th>
                     </tr>
@@ -732,7 +732,7 @@ export default function SuperAdminReportsPage() {
           {tab === "capacity_adoption" && report && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-                <h2 className="text-sm font-extrabold text-slate-900">Platform Feature Adoption Matrix</h2>
+                <h2 className="text-sm font-extrabold text-slate-900">Most Used Features Across Stores</h2>
                 <div className="space-y-3 text-xs">
                   {(report.featureAdoption || []).map((f: any) => (
                     <div key={f.key} className="space-y-1">
@@ -755,7 +755,7 @@ export default function SuperAdminReportsPage() {
 
               <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
                 <h2 className="text-sm font-extrabold text-slate-900">
-                  Database &amp; Rx File Storage Footprint per Store
+                  Data &amp; Prescription File Storage per Store
                 </h2>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">

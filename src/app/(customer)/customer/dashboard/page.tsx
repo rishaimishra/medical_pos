@@ -553,7 +553,7 @@ export default function CustomerDashboardPage() {
               {activeNav === "Dashboard" ? `Welcome, ${customer.name.split(" ")[0]}` : activeNav}
             </h1>
             <p className="text-xs text-slate-500">
-              View previous tax invoices, prescription history & upload new doctor prescriptions
+              See your past bills, prescription history & upload new doctor prescriptions
             </p>
           </div>
 
@@ -860,7 +860,7 @@ export default function CustomerDashboardPage() {
               <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit space-y-4">
                 <div className="flex items-center gap-2">
                   <Upload className="w-4 h-4 text-[#0F5A47]" />
-                  <h3 className="text-sm font-extrabold text-slate-800">Upload Prescription &amp; Order Request</h3>
+                  <h3 className="text-sm font-extrabold text-slate-800">Upload Prescription &amp; Order Medicines</h3>
                 </div>
 
                 {rxFeedback && (
@@ -949,14 +949,14 @@ export default function CustomerDashboardPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1">Fulfillment Preference</label>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">Delivery Option</label>
                     <select
                       value={rxMode}
                       onChange={(e) => setRxMode(e.target.value as "pickup" | "delivery")}
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white"
                     >
-                      <option value="pickup">Counter Pickup</option>
-                      <option value="delivery">Home Delivery (to Registered Address)</option>
+                      <option value="pickup">Pick Up at Store</option>
+                      <option value="delivery">Home Delivery (To My Address)</option>
                     </select>
                   </div>
 
@@ -1045,9 +1045,9 @@ export default function CustomerDashboardPage() {
             <div className="space-y-4">
               <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between text-xs">
                 <div>
-                  <h3 className="text-sm font-extrabold text-slate-800">My Sales Return &amp; Refund Requests</h3>
+                  <h3 className="text-sm font-extrabold text-slate-800">My Return &amp; Refund Requests</h3>
                   <p className="text-slate-500 mt-0.5">
-                    To request a new return, go to <strong>My Orders</strong> and click <strong>Return</strong> on any invoice.
+                    To ask for a return, go to <strong>My Orders</strong> and click <strong>Return</strong> on any bill.
                   </p>
                 </div>
                 <button
@@ -1106,9 +1106,9 @@ export default function CustomerDashboardPage() {
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <h3 className="text-sm font-extrabold text-slate-800">Pharmacy Two-Way Support Thread</h3>
+                  <h3 className="text-sm font-extrabold text-slate-800">Chat with Pharmacy Team</h3>
                   <p className="text-[11px] text-slate-500">
-                    Chat directly with our pharmacist team about prescriptions, refills, or deliveries.
+                    Message our pharmacy staff about prescriptions, medicine refills, or deliveries.
                   </p>
                 </div>
               </div>
@@ -1208,10 +1208,10 @@ export default function CustomerDashboardPage() {
           {/* ========================================================== */}
           {activeNav === "Monthly Refills" && (
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
-              <h3 className="text-sm font-extrabold text-slate-800">Chronic Care &amp; Monthly Refill Schedule</h3>
+              <h3 className="text-sm font-extrabold text-slate-800">Regular Monthly Medicine Schedule</h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div className="p-4 rounded-xl bg-[#EAF5F0] border border-emerald-200">
-                  <p className="text-slate-500 font-bold uppercase text-[10px]">Care Category</p>
+                  <p className="text-slate-500 font-bold uppercase text-[10px]">Health Category</p>
                   <p className="text-sm font-extrabold text-slate-900 mt-1">
                     {customerDetails?.isChronic
                       ? customerDetails.chronicDiseases || "Chronic Care Registered"
@@ -1593,7 +1593,7 @@ export default function CustomerDashboardPage() {
                 </table>
 
                 <div className="border-t border-slate-200 pt-3 flex flex-col items-end space-y-1 text-xs">
-                  <div>Taxable Amount: <strong>{formatINR(invoiceDetail.totalAmount)}</strong></div>
+                  <div>Amount Before GST: <strong>{formatINR(invoiceDetail.totalAmount)}</strong></div>
                   <div>GST Included: <strong>{formatINR(invoiceDetail.gstAmount)}</strong></div>
                   {invoiceDetail.discountAmount > 0 && (
                     <div className="text-emerald-700">Discount: -{formatINR(invoiceDetail.discountAmount)}</div>

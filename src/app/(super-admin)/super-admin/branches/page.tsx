@@ -59,11 +59,11 @@ export default function SuperAdminBranchesPage() {
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
             <GitBranch className="w-5 h-5 text-teal-700" />
-            <span>Global Cross-Store Branches Explorer</span>
+            <span>All Store Branches</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Total: <strong>{summary.total}</strong> outlets • Active:{" "}
-            <strong>{summary.activeCount}</strong> • Missing DL/GSTIN:{" "}
+            Total: <strong>{summary.total}</strong> branches • Active:{" "}
+            <strong>{summary.activeCount}</strong> • Missing DL/GST:{" "}
             <strong className="text-amber-700">{summary.missingComplianceCount}</strong>
           </p>
         </div>
@@ -95,7 +95,7 @@ export default function SuperAdminBranchesPage() {
             onChange={(e) => setCompliance(e.target.value)}
             className="bg-white border border-slate-300 rounded-xl px-3 py-2 font-semibold"
           >
-            <option value="all">Compliance: All</option>
+            <option value="all">DL &amp; GST: All</option>
             <option value="complete">DL &amp; GSTIN Present</option>
             <option value="missing">Missing DL / GSTIN</option>
           </select>
@@ -123,12 +123,12 @@ export default function SuperAdminBranchesPage() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
-                  <th className="py-3 px-4">Branch &amp; Parent Store</th>
-                  <th className="py-3 px-3">DL / GSTIN Compliance</th>
-                  <th className="py-3 px-3">Staff / SKUs</th>
+                  <th className="py-3 px-4">Branch &amp; Store</th>
+                  <th className="py-3 px-3">DL / GST Details</th>
+                  <th className="py-3 px-3">Staff / Medicines</th>
                   <th className="py-3 px-3 text-right">Stock Cost</th>
                   <th className="py-3 px-3 text-right">30d Sales</th>
-                  <th className="py-3 px-3">Last Z-Report</th>
+                  <th className="py-3 px-3">Last Day Close</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
@@ -189,7 +189,7 @@ export default function SuperAdminBranchesPage() {
                         href={`/super-admin/branches/${b.id}`}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold"
                       >
-                        <span>Inspect</span>
+                        <span>View Details</span>
                         <ExternalLink className="w-3 h-3" />
                       </Link>
                     </td>

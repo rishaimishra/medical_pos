@@ -223,13 +223,13 @@ function GRNDeskContent() {
 
           <div>
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md">
-              Rapid Inwarding Desk
+              Stock Receiving Desk
             </span>
             <h1 className="text-xl font-extrabold text-slate-900 tracking-tight mt-0.5">
-              Goods Receipt Note (GRN)
+              Receive Purchased Stock (GRN)
             </h1>
             <p className="text-xs text-slate-500 font-medium">
-              Inward vendor shipments, merge with active batches, and record bonus units into stock
+              Check supplier deliveries, add received batches and free bonus units into shop stock
             </p>
           </div>
         </div>
@@ -360,10 +360,10 @@ function GRNDeskContent() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-sm font-extrabold text-slate-900">
-                  Step 2: Rapid Item-by-Item Stock Inwarding
+                  Step 2: Check Items &amp; Add to Stock
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Verify quantities, enter manufacturer batch number, and mandatory expiry date
+                  Check quantities, enter supplier batch number and expiry date
                 </p>
               </div>
 

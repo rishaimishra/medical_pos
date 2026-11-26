@@ -27,7 +27,7 @@ export function PanelPlaceholder({
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Executive Overview</span>
+          <span>Back to Dashboard</span>
         </Link>
       </div>
     </div>

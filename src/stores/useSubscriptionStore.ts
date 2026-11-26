@@ -2,12 +2,13 @@
 
 import { create } from "zustand";
 import type { ResolvedEntitlements } from "@/lib/entitlements";
-import type { FeatureKey, QuotaResourceKey } from "@/lib/saasFeatures";
+import type { FeatureKey, FeatureMeta, QuotaMeta, QuotaResourceKey } from "@/lib/saasFeatures";
 
 export interface UsageMeterItem {
   key: QuotaResourceKey;
   label: string;
   unit: string;
+  description?: string;
   used: number;
   limit: number;
   percent: number;
@@ -33,6 +34,8 @@ interface SubscriptionStoreState {
   usageMeters: UsageMeterItem[];
   plans: any[];
   payments: any[];
+  featureRegistry: FeatureMeta[];
+  quotaRegistry: QuotaMeta[];
   razorpayConfigured: boolean;
   razorpayKeyId: string | null;
   upgradeModal: UpgradeModalPayload;
@@ -53,6 +56,8 @@ export const useSubscriptionStore = create<SubscriptionStoreState>((set, get) =>
   usageMeters: [],
   plans: [],
   payments: [],
+  featureRegistry: [],
+  quotaRegistry: [],
   razorpayConfigured: false,
   razorpayKeyId: null,
   upgradeModal: { open: false },
@@ -77,6 +82,8 @@ export const useSubscriptionStore = create<SubscriptionStoreState>((set, get) =>
           usageMeters: json.usageMeters || [],
           plans: json.plans || [],
           payments: json.payments || [],
+          featureRegistry: json.featureRegistry || [],
+          quotaRegistry: json.quotaRegistry || [],
           razorpayConfigured: Boolean(json.razorpayConfigured),
           razorpayKeyId: json.razorpayKeyId || null,
         });

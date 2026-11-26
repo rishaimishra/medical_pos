@@ -514,12 +514,12 @@ export default function UnifiedUserManagementPage() {
   };
 
   const allAvailablePermissions = [
-    { key: "manage_medicines", label: "Medicine Catalog (Add/Edit Medicines, Dosages & Rack Shelves)" },
+    { key: "manage_medicines", label: "Medicines List (Add/Edit Medicines, Dosages & Shelf Locations)" },
     { key: "manage_stock_adjustments", label: "Stock Adjustment (Update Physical Stock & Record Waste/Breakage)" },
     { key: "view_cost_price", label: "Purchase Cost Visibility (View Supplier Buying Rates & Cost Prices)" },
     { key: "apply_high_discount", label: "Special Discounts (Authorize POS Counter Discounts Above Limit)" },
     { key: "cancel_invoice", label: "Bill Cancellation & Refunds (Cancel Invoices & Refund POS Bills)" },
-    { key: "view_profit_reports", label: "Financial Reports (View Net Profit & Loss, Daily Business Ledgers)" },
+    { key: "view_profit_reports", label: "Profit & Accounts Reports (Net Profit & Loss, Daily Accounts Book)" },
     { key: "manage_purchases", label: "Purchases & Inwarding (Create Supplier Purchase Orders & Inward Goods)" },
     { key: "manage_customers", label: "Customer & Patient Profiles (Register Patients & Medical History)" },
     { key: "manage_users", label: "Staff & User Access (Create Counter Accounts & Change Passwords)" },
@@ -534,14 +534,14 @@ export default function UnifiedUserManagementPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-              Unified User & Account Management
+              Users &amp; Staff Accounts
             </h1>
             <span className="px-2.5 py-0.5 rounded-full bg-[#1F4E5B]/10 text-[#1F4E5B] text-[10px] font-black tracking-wider uppercase">
-              Staff & Portals
+              Staff &amp; Portals
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Administer internal staff counter logins, branch assignments, supplier vendor portal credentials, and registered patient profiles.
+            Manage store staff logins, branch access, supplier portal accounts, and registered customer accounts.
           </p>
         </div>
 
@@ -592,7 +592,7 @@ export default function UnifiedUserManagementPage() {
         <div className="flex items-center gap-2">
           <HelpCircle className="w-4 h-4 text-[#1F4E5B] shrink-0" />
           <span className="text-[11px]">
-            <strong>Account Classification:</strong> <strong>Staff</strong> = Pharmacy employees & counter agents. <strong>Suppliers</strong> = Medicine distributor extranet accounts. <strong>Patients</strong> = Registered pharmacy clients.
+            <strong>Account Types:</strong> <strong>Staff</strong> = Pharmacy employees &amp; cashiers. <strong>Suppliers</strong> = Supplier portal accounts. <strong>Patients</strong> = Registered customers.
           </span>
         </div>
       </div>
@@ -1257,11 +1257,11 @@ export default function UnifiedUserManagementPage() {
                         onChange={(e) => handleRoleChange(e.target.value)}
                         className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:border-[#1F4E5B] focus:outline-none bg-white cursor-pointer"
                       >
-                        <option value="admin">Super Admin (Full Unrestricted Access to All Settings & Branches)</option>
-                        <option value="manager">Store Manager (Discounts, Stock Adjustment & Purchase Orders)</option>
-                        <option value="pharmacist">Pharmacist (Medicines Catalog, Batches & Counter POS)</option>
-                        <option value="cashier">Cashier (Daily Counter Sales & Bill Printing)</option>
-                        <option value="accountant">Accountant (Ledgers, Profit & Loss, Tax Reports)</option>
+                        <option value="admin">Store Owner (Full Access to Settings &amp; Branches)</option>
+                        <option value="manager">Store Manager (Discounts, Stock Adjustment &amp; Purchase Orders)</option>
+                        <option value="pharmacist">Pharmacist (Medicines List, Batches &amp; Billing Counter)</option>
+                        <option value="cashier">Cashier (Daily Counter Sales &amp; Bill Printing)</option>
+                        <option value="accountant">Accountant (Accounts Book, Profit &amp; Loss, GST Reports)</option>
                         <option value="staff">General Staff (Basic Store Access)</option>
                       </select>
                     </div>
@@ -1306,7 +1306,7 @@ export default function UnifiedUserManagementPage() {
                     >
                       <div className="flex items-center gap-2">
                         <KeyRound className="w-3.5 h-3.5 text-[#1F4E5B]" />
-                        <span>Dynamic Granular Permissions & Route Access</span>
+                        <span>Custom Page &amp; Feature Permissions for This Staff</span>
                       </div>
                       {showCustomPermissions ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                     </button>
@@ -1314,7 +1314,7 @@ export default function UnifiedUserManagementPage() {
                     {showCustomPermissions && (
                       <div className="p-4 bg-white space-y-4">
                         <p className="text-[11px] text-slate-500">
-                          Override default role capabilities specifically for this staff account. Unchecking default capabilities actively revokes them.
+                          Turn features on or off just for this staff account. Unticking an option removes that access.
                         </p>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

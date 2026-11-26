@@ -10,10 +10,10 @@ export default function SupplierLayout({
       <header className="h-14 border-b border-indigo-900/60 px-6 flex items-center justify-between bg-slate-950/80 backdrop-blur sticky top-0 z-50">
         <div className="flex items-center gap-3">
           <span className="font-bold text-indigo-400 text-lg tracking-wide">
-            Distributor Extranet
+            Supplier Portal
           </span>
           <span className="text-xs bg-indigo-950 border border-indigo-800 text-indigo-300 px-2 py-0.5 rounded font-mono">
-            Supplier Portal
+            Distributor
           </span>
         </div>
       </header>

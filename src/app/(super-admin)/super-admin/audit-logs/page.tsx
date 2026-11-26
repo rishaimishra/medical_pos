@@ -56,10 +56,10 @@ export default function SuperAdminAuditLogsPage() {
         setPagination(json.pagination || { page: 1, totalPages: 1, totalCount: 0 });
         setFilterOptions(json.filterOptions || { stores: [], branches: [], actions: [] });
       } else {
-        toast.error(json.message || "Failed to load audit trail");
+        toast.error(json.message || "Failed to load activity logs");
       }
     } catch {
-      toast.error("Network error loading unified audit logs");
+      toast.error("Could not load activity logs");
     } finally {
       setLoading(false);
     }
@@ -83,10 +83,10 @@ export default function SuperAdminAuditLogsPage() {
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
             <Activity className="w-5 h-5 text-teal-700" />
-            <span>Global Platform &amp; Cross-Store Forensic Audit Trail</span>
+            <span>Platform &amp; Store Activity Logs</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Search immutable Platform CEO governance actions (plans, impersonation, manual grants) &amp; Store security events across all branches.
+            Search all CEO actions (plans, support login, manual grants) &amp; store security activity across all branches.
           </p>
         </div>
 
@@ -96,7 +96,7 @@ export default function SuperAdminAuditLogsPage() {
             onClick={() => exportAudit("xlsx")}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" /> Forensic Excel (.xlsx)
+            <FileSpreadsheet className="w-3.5 h-3.5" /> Download Excel (.xlsx)
           </button>
           <button
             type="button"
@@ -127,7 +127,7 @@ export default function SuperAdminAuditLogsPage() {
             source === "all" ? "bg-teal-50/70 border-teal-500" : "bg-white border-slate-200"
           }`}
         >
-          <div className="text-[11px] font-bold text-slate-500">Unified Timeline Events</div>
+          <div className="text-[11px] font-bold text-slate-500">All Activity Events</div>
           <div className="text-2xl font-extrabold text-slate-900 mt-1">{summary?.totalEvents ?? 0}</div>
         </button>
         <button
@@ -143,7 +143,7 @@ export default function SuperAdminAuditLogsPage() {
         >
           <div className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5 text-indigo-700" />
-            Platform CEO Governance Logs
+            CEO / Owner Actions
           </div>
           <div className="text-2xl font-extrabold text-indigo-700 mt-1">{summary?.platformEvents ?? 0}</div>
         </button>
@@ -254,19 +254,19 @@ export default function SuperAdminAuditLogsPage() {
         {loading ? (
           <div className="py-16 flex flex-col items-center justify-center text-slate-400">
             <Loader2 className="w-6 h-6 animate-spin text-teal-700 mb-2" />
-            <p className="text-xs font-semibold">Querying unified audit ledger...</p>
+            <p className="text-xs font-semibold">Loading activity logs...</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-                  <th className="py-3 px-4">Timestamp</th>
+                  <th className="py-3 px-4">Date &amp; Time</th>
                   <th className="py-3 px-3">Source</th>
                   <th className="py-3 px-3">Store / Branch</th>
-                  <th className="py-3 px-3">Actor &amp; IP</th>
-                  <th className="py-3 px-3">Action / Entity</th>
-                  <th className="py-3 px-4">Forensic Details</th>
+                  <th className="py-3 px-3">User &amp; IP</th>
+                  <th className="py-3 px-3">Action / Item</th>
+                  <th className="py-3 px-4">Full Details</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

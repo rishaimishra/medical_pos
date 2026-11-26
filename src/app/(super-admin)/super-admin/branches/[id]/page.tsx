@@ -153,7 +153,7 @@ function SuperAdminBranchDetailContent() {
     { id: "sales", label: "Recent Sales", count: recentSales.length, icon: <Receipt className="w-3.5 h-3.5" /> },
     { id: "returns", label: "Returns", count: recentReturns.length, icon: <RotateCcw className="w-3.5 h-3.5" /> },
     { id: "expenses", label: "Expenses", count: recentExpenses.length, icon: <Wallet className="w-3.5 h-3.5" /> },
-    { id: "closings", label: "Cash Z-Reports", count: cashClosings.length, icon: <CreditCard className="w-3.5 h-3.5" /> },
+    { id: "closings", label: "Day Close Reports", count: cashClosings.length, icon: <CreditCard className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -168,7 +168,7 @@ function SuperAdminBranchDetailContent() {
                 className="inline-flex items-center gap-1 hover:text-teal-700 font-medium"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                Branches Explorer
+                All Branches
               </Link>
               <span>/</span>
               {branch.store && (
@@ -268,7 +268,7 @@ function SuperAdminBranchDetailContent() {
           </div>
           {branch.store?.storeStatus && (
             <div className="flex items-center gap-1.5 ml-auto">
-              <span className="text-slate-500">Tenant Status:</span>
+              <span className="text-slate-500">Store Status:</span>
               <span className="px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-700 uppercase text-[10px]">
                 {branch.store.storeStatus}
               </span>
@@ -280,14 +280,14 @@ function SuperAdminBranchDetailContent() {
       {/* KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-medium text-slate-500">30-Day Sales Volume</div>
+          <div className="text-xs font-medium text-slate-500">30-Day Sales</div>
           <div className="text-2xl font-extrabold text-slate-900 mt-1">{formatInr(branch.sales30d)}</div>
-          <div className="text-[11px] text-slate-500 mt-1">{branch.invoices30d} invoice(s) billed</div>
+          <div className="text-[11px] text-slate-500 mt-1">{branch.invoices30d} bill(s)</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-medium text-slate-500">Inventory Valuation (Cost)</div>
+          <div className="text-xs font-medium text-slate-500">Stock Value (Cost)</div>
           <div className="text-2xl font-extrabold text-teal-700 mt-1">{formatInr(branch.stockValue)}</div>
-          <div className="text-[11px] text-slate-500 mt-1">Across {batches.length} tracked batch(es)</div>
+          <div className="text-[11px] text-slate-500 mt-1">Across {batches.length} batch(es)</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
           <div className="text-xs font-medium text-slate-500">Expired Batches (In Stock)</div>
@@ -299,7 +299,7 @@ function SuperAdminBranchDetailContent() {
             {branch.expiredCount}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            {branch.expiredCount > 0 ? "Immediate write-off audit needed" : "Zero expired shelf stock"}
+            {branch.expiredCount > 0 ? "Remove expired stock from shelf" : "No expired stock"}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
@@ -311,7 +311,7 @@ function SuperAdminBranchDetailContent() {
           >
             {branch.expiring30Count}
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">Near-expiry FEFO monitor</div>
+          <div className="text-[11px] text-slate-500 mt-1">Sell these batches first</div>
         </div>
       </div>
 
@@ -565,12 +565,12 @@ function SuperAdminBranchDetailContent() {
             <table className="w-full text-left border-collapse text-xs">
               <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
                 <tr>
-                  <th className="py-3 px-4">Closing No</th>
+                  <th className="py-3 px-4">Report No</th>
                   <th className="py-3 px-4">Cashier</th>
                   <th className="py-3 px-4">Shift End</th>
                   <th className="py-3 px-4 text-right">Expected Cash</th>
                   <th className="py-3 px-4 text-right">Counted Cash</th>
-                  <th className="py-3 px-4 text-right">Variance</th>
+                  <th className="py-3 px-4 text-right">Difference</th>
                   <th className="py-3 px-4">Status</th>
                 </tr>
               </thead>
@@ -578,7 +578,7 @@ function SuperAdminBranchDetailContent() {
                 {cashClosings.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-10 text-center text-slate-400">
-                      No day-end Z-Report closings recorded in this branch.
+                      No day close reports recorded in this branch.
                     </td>
                   </tr>
                 ) : (
@@ -604,7 +604,7 @@ function SuperAdminBranchDetailContent() {
                       </td>
                       <td className="py-3 px-4">
                         <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold uppercase text-[10px]">
-                          {c.status}
+                          {c.status === "exact" ? "Matched" : c.status === "excess" ? "Extra Cash" : c.status === "shortage" ? "Cash Short" : c.status}
                         </span>
                       </td>
                     </tr>
@@ -625,7 +625,7 @@ export default function SuperAdminBranchDetailPage() {
       fallback={
         <div className="py-20 flex flex-col items-center justify-center text-slate-500">
           <Loader2 className="w-7 h-7 animate-spin text-teal-700 mb-2" />
-          <p className="text-xs font-semibold">Loading Branch Explorer...</p>
+          <p className="text-xs font-semibold">Loading Branch Details...</p>
         </div>
       }
     >

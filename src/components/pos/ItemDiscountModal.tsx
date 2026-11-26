@@ -132,8 +132,8 @@ export function ItemDiscountModal({ isOpen, onClose, item }: ItemDiscountModalPr
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title="Item-Level Discount"
-        description={`Set line discount for ${item.medicineName}`}
+        title="Item Discount"
+        description={`Set discount for ${item.medicineName}`}
         headerIcon={
           <div className="w-10 h-10 rounded-2xl bg-teal-50 border border-teal-200 text-[#1F4E5B] flex items-center justify-center">
             <Tag className="w-5 h-5" />
@@ -158,7 +158,7 @@ export function ItemDiscountModal({ isOpen, onClose, item }: ItemDiscountModalPr
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-bold text-slate-700">
-                Discount Mode
+                Discount Type
               </label>
               <span className="text-[11px] text-slate-500">
                 Cashier limit: <strong className="text-amber-700">{maxAllowablePercent}%</strong>

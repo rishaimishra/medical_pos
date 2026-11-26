@@ -261,7 +261,7 @@ export default function AdminSettingsPage() {
       const json = await res.json();
       if (json.success) {
         setJsonMigrateResult(json);
-        setSaveSuccess("Legacy JSON storage successfully migrated!");
+        setSaveSuccess("Old JSON data imported successfully!");
         setJsonMigrateFile(null);
       } else {
         setErrorMessage(json.error || "Failed to migrate JSON data");
@@ -632,11 +632,10 @@ export default function AdminSettingsPage() {
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-px">
         <button
           onClick={() => setActiveTab("profile")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === "profile"
-              ? "bg-white text-[#0F6E56] border border-b-0 border-slate-200 shadow-2xs"
-              : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "profile"
+            ? "bg-white text-[#0F6E56] border border-b-0 border-slate-200 shadow-2xs"
+            : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+            }`}
         >
           <ShieldCheck className="w-4 h-4" />
           Store Details & License
@@ -644,11 +643,10 @@ export default function AdminSettingsPage() {
 
         <button
           onClick={() => setActiveTab("branches")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === "branches"
-              ? "bg-white text-[#0F6E56] border border-b-0 border-slate-200 shadow-2xs"
-              : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "branches"
+            ? "bg-white text-[#0F6E56] border border-b-0 border-slate-200 shadow-2xs"
+            : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+            }`}
         >
           <GitBranch className="w-4 h-4" />
           Store Branches
@@ -662,11 +660,10 @@ export default function AdminSettingsPage() {
             setActiveTab("security");
             fetchAuditLogs();
           }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === "security"
-              ? "bg-white text-[#0F6E56] border border-b-0 border-slate-200 shadow-2xs"
-              : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "security"
+            ? "bg-white text-[#0F6E56] border border-b-0 border-slate-200 shadow-2xs"
+            : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+            }`}
         >
           <KeyRound className="w-4 h-4" />
           Staff Access & Activity History
@@ -677,11 +674,10 @@ export default function AdminSettingsPage() {
             setActiveTab("backup");
             fetchSavedBackups();
           }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === "backup"
-              ? "bg-white text-[#0F6E56] border border-b-0 border-slate-200 shadow-2xs"
-              : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "backup"
+            ? "bg-white text-[#0F6E56] border border-b-0 border-slate-200 shadow-2xs"
+            : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+            }`}
         >
           <Database className="w-4 h-4" />
           Backup & Restore
@@ -692,11 +688,10 @@ export default function AdminSettingsPage() {
             setActiveTab("updates");
             fetchVersionInfo();
           }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === "updates"
-              ? "bg-white text-[#0F6E56] border border-b-0 border-slate-200 shadow-2xs"
-              : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "updates"
+            ? "bg-white text-[#0F6E56] border border-b-0 border-slate-200 shadow-2xs"
+            : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+            }`}
         >
           <ArrowUpCircle className="w-4 h-4" />
           Software Updates
@@ -963,11 +958,10 @@ export default function AdminSettingsPage() {
                         ) : (
                           <button
                             onClick={() => handleToggleBranchActive(b)}
-                            className={`inline-flex px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
-                              b.active
-                                ? "bg-[#EAF5F0] text-[#0F6E56]"
-                                : "bg-slate-100 text-slate-500"
-                            }`}
+                            className={`inline-flex px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${b.active
+                              ? "bg-[#EAF5F0] text-[#0F6E56]"
+                              : "bg-slate-100 text-slate-500"
+                              }`}
                           >
                             {b.active ? "Open" : "Closed"}
                           </button>
@@ -1079,9 +1073,8 @@ export default function AdminSettingsPage() {
                   title="Refresh List"
                 >
                   <RefreshCw
-                    className={`w-3.5 h-3.5 ${
-                      auditLoading ? "animate-spin text-[#0F6E56]" : ""
-                    }`}
+                    className={`w-3.5 h-3.5 ${auditLoading ? "animate-spin text-[#0F6E56]" : ""
+                      }`}
                   />
                 </button>
               </div>
@@ -1116,11 +1109,10 @@ export default function AdminSettingsPage() {
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span
-                            className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] ${
-                              log.action.includes("FAILED") || log.action.includes("LOCKED")
-                                ? "bg-rose-50 text-rose-700"
-                                : "bg-[#EAF5F0] text-[#0F6E56]"
-                            }`}
+                            className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] ${log.action.includes("FAILED") || log.action.includes("LOCKED")
+                              ? "bg-rose-50 text-rose-700"
+                              : "bg-[#EAF5F0] text-[#0F6E56]"
+                              }`}
                           >
                             {log.action.replace(/_/g, " ")}
                           </span>
@@ -1171,16 +1163,16 @@ export default function AdminSettingsPage() {
                 </div>
                 <div>
                   <h3 className="font-extrabold text-slate-900 text-sm">
-                    1-Click Full SQL Database Backup
+                    1-Click Full Store Backup
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    Export a timestamped .sql file covering all 24 relational tables
+                    Download a backup file (.sql) covering all your store records
                   </p>
                 </div>
               </div>
 
               <p className="text-xs text-slate-600 leading-relaxed">
-                Generates a clean, standard SQL dump with table definitions and row inserts in foreign-key dependency order. Fully compatible with PostgreSQL, MySQL, and phpMyAdmin exports.
+                Creates a complete store backup file (.sql) with all your medicines, sales, customers, suppliers, and settings saved safely.
               </p>
 
               <div className="pt-2">
@@ -1259,7 +1251,7 @@ export default function AdminSettingsPage() {
                 </div>
                 <div>
                   <h3 className="font-extrabold text-slate-900 text-sm">
-                    Restore Database from SQL File
+                    Restore Store Data from Backup File
                   </h3>
                   <p className="text-[11px] text-slate-500">
                     Accepts system backups and phpMyAdmin / standard SQL exports
@@ -1270,13 +1262,13 @@ export default function AdminSettingsPage() {
               <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-900 flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <span>
-                  <strong>Caution:</strong> Restoring will overwrite existing records. We strongly advise validating with Dry Run first.
+                  <strong>Caution:</strong> Restoring will replace current store records. We strongly advise checking the file first.
                 </span>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-slate-700">
-                  Select .sql Backup File
+                  Select Backup File (.sql)
                 </label>
                 <input
                   type="file"
@@ -1320,7 +1312,7 @@ export default function AdminSettingsPage() {
                   disabled={!restoreFile || dryRunning}
                   className="flex-1 px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
                 >
-                  {dryRunning ? "Validating SQL..." : "Dry Run / Validate"}
+                  {dryRunning ? "Checking File..." : "Check File First"}
                 </button>
                 <button
                   type="button"
@@ -1328,7 +1320,7 @@ export default function AdminSettingsPage() {
                   disabled={!restoreFile || restoring}
                   className="flex-1 px-4 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
                 >
-                  Restore Database
+                  Restore Store Data
                 </button>
               </div>
             </div>
@@ -1342,22 +1334,22 @@ export default function AdminSettingsPage() {
               </div>
               <div>
                 <h3 className="font-extrabold text-slate-900 text-sm">
-                  Local-JSON to Relational DB Migration Tool (1.14.3)
+                  Import Old Store Data (.json)
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  Import legacy JSON catalogs, suppliers, and customer lists into PostgreSQL/MySQL
+                  Import medicines, suppliers, and customer lists from old JSON files
                 </p>
               </div>
             </div>
 
             <p className="text-xs text-slate-600">
-              Upload existing JSON data exported from legacy versions. The ETL engine maps categories, medicines, suppliers, customers, and inventory batches into your active relational database while saving a fallback JSON backup in <code className="bg-slate-100 px-1 py-0.5 rounded text-[11px]">backups/json_migrations/</code>.
+              Upload an old JSON export file to bring categories, medicines, suppliers, customers, and stock batches into your store (a safety copy is saved in <code className="bg-slate-100 px-1 py-0.5 rounded text-[11px]">backups/json_migrations/</code>).
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
               <div className="md:col-span-2 space-y-1.5">
                 <label className="block text-xs font-bold text-slate-700">
-                  Select Legacy JSON File
+                  Select Old JSON File
                 </label>
                 <input
                   type="file"
@@ -1475,10 +1467,10 @@ export default function AdminSettingsPage() {
               </div>
               <div>
                 <h3 className="font-extrabold text-slate-900 text-sm">
-                  Upload & Inspect Version Update (.zip)
+                  Upload & Check App Update (.zip)
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  Validates path traversal safety, compares versions, and requires pre-update backup confirmation
+                  Checks file safety, compares versions, and confirms backup before updating
                 </p>
               </div>
             </div>
@@ -1486,7 +1478,7 @@ export default function AdminSettingsPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
               <div className="md:col-span-2 space-y-1.5">
                 <label className="block text-xs font-bold text-slate-700">
-                  Select Version ZIP Archive
+                  Select Update File (.zip)
                 </label>
                 <input
                   type="file"
@@ -1513,12 +1505,12 @@ export default function AdminSettingsPage() {
                 {updateInspecting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Inspecting...
+                    Checking File...
                   </>
                 ) : (
                   <>
                     <ShieldCheck className="w-4 h-4" />
-                    Inspect Package
+                    Check Update File
                   </>
                 )}
               </button>
@@ -1549,7 +1541,7 @@ export default function AdminSettingsPage() {
                   </div>
                   <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-100/70 border border-emerald-200 text-[#0F6E56] text-xs font-bold">
                     <ShieldCheck className="w-4 h-4" />
-                    Path Traversal Scan: Passed
+                    Safety Check: Passed
                   </div>
                 </div>
 
@@ -1575,11 +1567,10 @@ export default function AdminSettingsPage() {
                       >
                         <div className="flex items-center gap-2 truncate pr-2">
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black uppercase ${
-                              f.action === "create"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black uppercase ${f.action === "create"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-800"
+                              }`}
                           >
                             {f.action}
                           </span>
@@ -1606,9 +1597,9 @@ export default function AdminSettingsPage() {
                     />
                     <div className="text-xs text-slate-800">
                       <span className="font-extrabold text-amber-950 block">
-                        Mandatory Pre-Update Backup Confirmation
+                        Confirm Backup Before Updating (Required)
                       </span>
-                      I confirm that I have downloaded or verified a current database backup. If unexpected issues occur, files replaced by this update will be archived in <code className="bg-amber-100 px-1 rounded text-[10px]">.backups/pre_update_...</code>.
+                      I confirm that I have saved or checked a recent backup of my store data. Files replaced by this update will be stored safely in <code className="bg-amber-100 px-1 rounded text-[10px]">.backups/pre_update_...</code>.
                     </div>
                   </label>
 
@@ -1647,16 +1638,16 @@ export default function AdminSettingsPage() {
               </div>
               <div>
                 <h3 className="font-extrabold text-slate-900 text-base">
-                  Confirm Database Overwrite
+                  Confirm Store Data Replace
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Irreversible operation warning
+                  This action cannot be undone
                 </p>
               </div>
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Restoring from <strong className="text-slate-900">{restoreFile?.name}</strong> will overwrite current rows across the affected database tables. Any unbacked data may be permanently lost.
+              Restoring from <strong className="text-slate-900">{restoreFile?.name}</strong> will replace current store records. Any data without a backup will be lost.
             </p>
 
             <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-[11px] text-rose-800 font-bold">
@@ -1869,8 +1860,8 @@ export default function AdminSettingsPage() {
                   {branchSaving
                     ? "Saving..."
                     : editingBranch
-                    ? "Save Changes"
-                    : "Create Store Branch"}
+                      ? "Save Changes"
+                      : "Create Store Branch"}
                 </button>
               </div>
             </form>

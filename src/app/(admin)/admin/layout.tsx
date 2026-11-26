@@ -1,12 +1,9 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard,
-  ShoppingCart,
-  Settings,
   GitBranch,
   Lock,
   Unlock,
@@ -14,18 +11,12 @@ import {
   ShieldAlert,
   KeyRound,
   AlertTriangle,
-  Package,
-  ClipboardList,
-  BarChart3,
-  Wrench,
   Search,
   Bell,
   Power,
-  Store,
   Loader2,
   Menu,
   X,
-  CheckCircle2,
   AlertCircle,
   ExternalLink,
 } from "lucide-react";
@@ -95,7 +86,7 @@ function AdminLayoutInner({
     setNotificationsOpen(false);
   }, [pathname]);
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     try {
       const branchQuery = activeBranch?.id ? `?branchId=${activeBranch.id}` : "";
       const res = await fetch(`/api/admin/notifications${branchQuery}`, { cache: "no-store" });
@@ -110,7 +101,7 @@ function AdminLayoutInner({
     } catch {
       // ignore network errors in polling
     }
-  };
+  }, [activeBranch]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -118,7 +109,7 @@ function AdminLayoutInner({
       const interval = setInterval(fetchNotifications, 60000);
       return () => clearInterval(interval);
     }
-  }, [isAuthenticated, activeBranch?.id]);
+  }, [isAuthenticated, fetchNotifications]);
 
   // 1. Check session & setup status on mount
   useEffect(() => {
@@ -570,9 +561,9 @@ function AdminLayoutInner({
             <div className="flex items-center gap-2 min-w-0">
               <ShieldAlert className="w-4 h-4 shrink-0 text-amber-200" />
               <span className="truncate">
-                CEO Support Session: Viewing as <strong>{user.name}</strong> via{" "}
+                Support Login Active: Using as <strong>{user.name}</strong> (opened by{" "}
                 <strong>{user.impersonatorName || "Super Admin"}</strong>
-                {user.impersonationReason ? ` (Reason: ${user.impersonationReason})` : ""} — Audit Logged
+                {user.impersonationReason ? ` — ${user.impersonationReason}` : ""})
               </span>
             </div>
             <button
@@ -672,7 +663,7 @@ function AdminLayoutInner({
               <button
                 type="submit"
                 className="bg-[#D5E3E8] hover:bg-[#c2d6dd] text-[#1F4E5B] px-3 py-2 flex items-center justify-center transition-colors cursor-pointer"
-                title="Search medicine catalog"
+                title="Search medicines"
               >
                 <Search className="w-3.5 h-3.5" />
               </button>
@@ -814,7 +805,7 @@ function AdminLayoutInner({
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-100" />
               <span>
-                <strong>Subscription Expired or Suspended:</strong> New POS billing and mutations are paused.
+                <strong>Plan Expired or Paused:</strong> Creating new bills or changes is paused.
                 {entitlements.suspensionReason ? ` Reason: ${entitlements.suspensionReason}.` : ""}
               </span>
             </div>
@@ -822,7 +813,7 @@ function AdminLayoutInner({
               href="/admin/billing"
               className="px-3 py-1 rounded-lg bg-white text-rose-700 hover:bg-rose-50 font-bold text-[11px] shrink-0"
             >
-              Renew Subscription
+              Renew Plan
             </Link>
           </div>
         )}
@@ -832,8 +823,8 @@ function AdminLayoutInner({
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
               <span>
-                <strong>Renewal Pending — Grace Period ({entitlements.graceDaysRemaining ?? 7}d left):</strong>{" "}
-                Core POS billing continues uninterrupted; advanced exports & portal tools pause until payment is completed.
+                <strong>Payment Pending — {entitlements.graceDaysRemaining ?? 7} Extra Day(s) Left:</strong>{" "}
+                Counter billing still works normally; Excel exports &amp; online portals will unlock once payment is completed.
               </span>
             </div>
             <Link

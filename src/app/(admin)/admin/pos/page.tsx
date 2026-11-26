@@ -164,7 +164,7 @@ export default function POSBillingPage() {
     } catch {
       // Ignore network errors in bootstrap
     }
-  }, [activeBranch?.id]);
+  }, [activeBranch]);
 
   useEffect(() => {
     fetchPosBootstrap();
@@ -248,7 +248,7 @@ export default function POSBillingPage() {
         toast.error("Barcode lookup failed");
       }
     },
-    [activeBranch?.id, addItem]
+    [activeBranch, addItem]
   );
 
   const isAnyPosModalOpen =
@@ -489,14 +489,14 @@ export default function POSBillingPage() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-base font-extrabold text-slate-900 tracking-tight">
-                Counter Billing Terminal
+                Billing Counter (POS)
               </h1>
               <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#EAF2F4] text-[#1F4E5B]">
-                {activeBranch?.name || "Main Outlet"}
+                {activeBranch?.name || "Main Branch"}
               </span>
             </div>
             <p className="text-xs text-slate-500">
-              100% Keyboard-Driven High-Speed Dispensing & Tax Invoicing
+              Fast Keyboard &amp; Barcode Billing with GST Bills
             </p>
           </div>
         </div>
@@ -593,7 +593,7 @@ export default function POSBillingPage() {
               toast.success("Electronic cash drawer opened (F10)!");
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold hover:bg-amber-100 transition-colors cursor-pointer"
-            title="Electronic Cash Drawer Kick (F10)"
+            title="Open Cash Drawer (F10)"
           >
             <Banknote className="w-3.5 h-3.5 text-amber-700" />
             <span>Open Drawer</span>
@@ -868,7 +868,7 @@ export default function POSBillingPage() {
                                   })
                                 }
                                 className="text-[10px] font-bold text-[#1F4E5B] hover:underline cursor-pointer flex items-center gap-0.5"
-                                title="Pick another batch (FEFO override)"
+                                title="Pick a different batch"
                               >
                                 <Layers className="w-3 h-3" />
                                 <span>Change</span>
@@ -916,8 +916,8 @@ export default function POSBillingPage() {
                                 disabled={isStockMax}
                                 onClick={() => updateQuantity(item.batchId, item.quantity + 1)}
                                 className={`px-2 py-1 rounded-r-xl transition-colors ${isStockMax
-                                    ? "text-slate-300 cursor-not-allowed bg-slate-50"
-                                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                                  ? "text-slate-300 cursor-not-allowed bg-slate-50"
+                                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
                                   }`}
                                 title={isStockMax ? "Batch stock cap reached" : "Add one"}
                               >
@@ -962,8 +962,8 @@ export default function POSBillingPage() {
                                 type="button"
                                 onClick={() => setItemDiscountTarget(item)}
                                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${lineDiscount > 0
-                                    ? "bg-amber-100 text-amber-900 hover:bg-amber-200"
-                                    : "text-slate-400 hover:text-amber-700 hover:bg-amber-50"
+                                  ? "bg-amber-100 text-amber-900 hover:bg-amber-200"
+                                  : "text-slate-400 hover:text-amber-700 hover:bg-amber-50"
                                   }`}
                                 title="Apply item-level discount"
                               >
@@ -1080,7 +1080,7 @@ export default function POSBillingPage() {
           {/* FINANCIAL SUMMARY CARD (Module 2.2.1) */}
           <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-2xs space-y-4">
             <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider pb-2 border-b border-slate-100 flex items-center justify-between">
-              <span>Bill Financials</span>
+              <span>Bill Summary</span>
               <button
                 type="button"
                 onClick={() => setIsDiscountModalOpen(true)}
@@ -1148,8 +1148,8 @@ export default function POSBillingPage() {
               disabled={items.length === 0}
               onClick={() => setIsTenderModalOpen(true)}
               className={`w-full py-4 rounded-2xl text-white font-extrabold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer ${items.length === 0
-                  ? "bg-slate-300 cursor-not-allowed"
-                  : "bg-[#1F4E5B] hover:bg-[#163a44] active:scale-[0.99]"
+                ? "bg-slate-300 cursor-not-allowed"
+                : "bg-[#1F4E5B] hover:bg-[#163a44] active:scale-[0.99]"
                 }`}
             >
               <CreditCard className="w-5 h-5" />
@@ -1252,8 +1252,8 @@ export default function POSBillingPage() {
       <Modal
         isOpen={isBarcodeTestModalOpen}
         onClose={() => setIsBarcodeTestModalOpen(false)}
-        title="Hardware Barcode Scanner Listener"
-        description="USB / Bluetooth handheld scanners automatically trigger into cart anywhere on this screen"
+        title="Barcode Scanner Ready"
+        description="USB / Bluetooth barcode scanners automatically add medicines to the cart on this screen"
         headerIcon={
           <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
             <Scan className="w-5 h-5" />
@@ -1268,16 +1268,16 @@ export default function POSBillingPage() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
               </span>
-              <span>Active Background Listener</span>
+              <span>Scanner Active in Background</span>
             </div>
             <p className="text-[11px] text-emerald-800 leading-relaxed">
-              When using a physical barcode gun, simply pull the trigger while pointing at any medicine packaging. The terminal intercepts rapid keystrokes (&lt; 50ms) and adds to cart without requiring focus!
+              Point your barcode scanner at any medicine box and press the trigger — the system reads it automatically and adds it to the bill without clicking anywhere!
             </p>
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Simulate Barcode Gun Scan (Manual Test)
+              Test Barcode Manually
             </label>
             <form
               onSubmit={(e) => {
@@ -1344,22 +1344,20 @@ export default function POSBillingPage() {
                   key={rx.id}
                   type="button"
                   onClick={() => setActiveRx(rx)}
-                  className={`w-full text-left p-3 rounded-xl border transition cursor-pointer ${
-                    activeRx?.id === rx.id
-                      ? "border-[#1F4E5B] bg-[#EAF2F4]"
-                      : !rx.isRead
+                  className={`w-full text-left p-3 rounded-xl border transition cursor-pointer ${activeRx?.id === rx.id
+                    ? "border-[#1F4E5B] bg-[#EAF2F4]"
+                    : !rx.isRead
                       ? "border-amber-300 bg-amber-50/70 hover:bg-amber-50"
                       : "border-slate-200 bg-white hover:bg-slate-50"
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-extrabold text-slate-900 truncate">
                       {rx.customer?.name || `Customer #${rx.customerId}`}
                     </span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${
-                        rx.isRead ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
-                      }`}
+                      className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${rx.isRead ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
+                        }`}
                     >
                       {rx.isRead ? "Reviewed" : "New"}
                     </span>

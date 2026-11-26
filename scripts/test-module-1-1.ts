@@ -26,7 +26,7 @@ async function testModule1_1() {
   ];
   console.log(`Checking all ${tables.length} tables in Prisma schema...`);
   for (const t of tables) {
-    // @ts-ignore
+    // @ts-expect-error dynamic model table name lookup
     const count = await prisma[t].count();
     console.log(`  - Table [${t}]: ${count} records`);
   }

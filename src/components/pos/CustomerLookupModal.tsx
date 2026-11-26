@@ -32,19 +32,6 @@ export function CustomerLookupModal({ isOpen, onClose }: CustomerLookupModalProp
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Focus search input when modal opens
-  useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => {
-        searchInputRef.current?.focus();
-      }, 50);
-      fetchCustomers("");
-    } else {
-      setShowAddForm(false);
-      setFormError(null);
-    }
-  }, [isOpen]);
-
   const fetchCustomers = async (query: string) => {
     try {
       setLoading(true);
@@ -64,6 +51,19 @@ export function CustomerLookupModal({ isOpen, onClose }: CustomerLookupModalProp
       setLoading(false);
     }
   };
+
+  // Focus search input when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 50);
+      fetchCustomers("");
+    } else {
+      setShowAddForm(false);
+      setFormError(null);
+    }
+  }, [isOpen]);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;

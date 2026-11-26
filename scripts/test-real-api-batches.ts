@@ -3,7 +3,7 @@ import { createSessionToken, hashPassword, buildUserSessionPayload } from "../sr
 
 const BASE_URL = "http://localhost:3000";
 
-let testRunId = Date.now();
+const testRunId = Date.now();
 let superAdminCookie = "";
 let cashierCookie = "";
 let testStoreId: number;

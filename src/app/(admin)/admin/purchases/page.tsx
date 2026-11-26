@@ -191,15 +191,10 @@ export default function PurchaseOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusFilter, activeBranch?.id]);
-
-  useEffect(() => {
-    fetchPurchaseOrders();
-    loadSuppliersAndMedicines();
-  }, [fetchPurchaseOrders]);
+  }, [page, search, statusFilter, activeBranch]);
 
   // Load suppliers and medicines for manual builder
-  const loadSuppliersAndMedicines = async () => {
+  const loadSuppliersAndMedicines = useCallback(async () => {
     try {
       const [supRes, medRes] = await Promise.all([
         fetch("/api/admin/suppliers?all=true"),
@@ -212,7 +207,12 @@ export default function PurchaseOrdersPage() {
     } catch (err) {
       console.error("Error loading suppliers/medicines:", err);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchPurchaseOrders();
+    loadSuppliersAndMedicines();
+  }, [fetchPurchaseOrders, loadSuppliersAndMedicines]);
 
   // Open New PO Modal
   const handleOpenNewPO = () => {
@@ -451,11 +451,10 @@ export default function PurchaseOrdersPage() {
       {/* Toast Notification Banner */}
       {toastNotification && (
         <div
-          className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-lg border flex items-center gap-2.5 text-xs font-bold transition-all animate-in fade-in slide-in-from-top-2 ${
-            toastNotification.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
-          }`}
+          className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-lg border flex items-center gap-2.5 text-xs font-bold transition-all animate-in fade-in slide-in-from-top-2 ${toastNotification.type === "success"
+            ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+            : "bg-rose-50 border-rose-200 text-rose-800"
+            }`}
         >
           {toastNotification.type === "success" ? (
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -516,10 +515,10 @@ export default function PurchaseOrdersPage() {
           </div>
           <div>
             <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-              Purchase Orders & Procurement
+              Purchase Orders
             </h1>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Vendor purchase orders lifecycle, smart low-stock auto-order suggestions, and stock inwarding
+              Order medicines from suppliers, see smart low-stock reorder suggestions, and receive stock deliveries
             </p>
           </div>
         </div>
@@ -530,17 +529,17 @@ export default function PurchaseOrdersPage() {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50/80 hover:bg-amber-100 text-amber-900 text-xs font-bold transition-all shadow-xs"
           >
             <Sparkles className="w-4 h-4 text-amber-700" />
-            <span>Smart Auto-PO Suggestions</span>
+            <span>Smart Reorder Suggestions</span>
           </button>
 
           <button
             onClick={handleTriggerStockAlert}
             disabled={sendingAlert}
             className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-900 text-xs font-bold transition-all shadow-xs disabled:opacity-50"
-            title="Dispatch daily low-stock & expiry digest email to admin"
+            title="Send daily low-stock & expiry email alert to store admin"
           >
             <Bell className={`w-4 h-4 text-rose-600 ${sendingAlert ? "animate-spin" : ""}`} />
-            <span>{sendingAlert ? "Sending..." : "Daily Stock Alert"}</span>
+            <span>{sendingAlert ? "Sending..." : "Send Stock Alert"}</span>
           </button>
 
           <Link
@@ -548,7 +547,7 @@ export default function PurchaseOrdersPage() {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-900 text-xs font-bold transition-all shadow-xs"
           >
             <Truck className="w-4 h-4 text-indigo-700" />
-            <span>GRN Inwarding Desk</span>
+            <span>Receive Stock (GRN)</span>
           </Link>
 
           <button
@@ -645,11 +644,10 @@ export default function PurchaseOrdersPage() {
                 setStatusFilter(pill.id);
                 setPage(1);
               }}
-              className={`px-3 py-1.5 rounded-xl border transition-all ${
-                statusFilter === pill.id
-                  ? "bg-[#0F6E56] text-white border-[#0F6E56]"
-                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-              }`}
+              className={`px-3 py-1.5 rounded-xl border transition-all ${statusFilter === pill.id
+                ? "bg-[#0F6E56] text-white border-[#0F6E56]"
+                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                }`}
             >
               {pill.label}
             </button>
@@ -1232,14 +1230,14 @@ export default function PurchaseOrdersPage() {
             {loadingSuggestions ? (
               <div className="py-12 text-center text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#0F6E56]" />
-                <span>Analyzing inventory levels and reorder thresholds...</span>
+                <span>Checking stock levels and reorder needs...</span>
               </div>
             ) : groupedSuggestions.length === 0 ? (
               <div className="p-8 rounded-2xl border-2 border-dashed border-slate-200 text-center space-y-2">
                 <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
                 <h4 className="text-sm font-extrabold text-slate-900">All Stock Levels Healthy!</h4>
                 <p className="text-xs text-slate-500">
-                  No medicines are currently below their low-stock thresholds in this branch.
+                  No medicines are currently below their low-stock limits in this branch.
                 </p>
               </div>
             ) : (

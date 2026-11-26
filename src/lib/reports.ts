@@ -423,7 +423,7 @@ export async function queryGstReport(options: {
   let totalOutwardTaxable = 0;
   let totalOutwardCgst = 0;
   let totalOutwardSgst = 0;
-  let totalOutwardIgst = 0;
+  const totalOutwardIgst = 0;
   let totalOutwardGst = 0;
   let totalNetItemsSold = 0;
 

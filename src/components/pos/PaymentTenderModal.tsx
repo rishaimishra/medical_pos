@@ -368,8 +368,8 @@ export function PaymentTenderModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Tender & Collect Payment"
-      description={`Finalize Invoice — ${items.length} items (${activeBranch?.name || "Active Outlet"})`}
+      title="Collect Payment"
+      description={`Complete Bill — ${items.length} items (${activeBranch?.name || "Current Store"})`}
       headerIcon={
         <div className="w-10 h-10 rounded-2xl bg-teal-50 border border-teal-200 text-[#1F4E5B] flex items-center justify-center">
           <CreditCard className="w-5 h-5" />
@@ -382,7 +382,7 @@ export function PaymentTenderModal({
         <div className="bg-[#1F4E5B] text-white rounded-3xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="text-[11px] uppercase tracking-wider text-teal-200 font-extrabold block mb-0.5">
-              Net Payable Grand Total
+              Total to Pay
             </span>
             <div className="text-3xl font-black tracking-tight">
               ₹{grandTotal.toFixed(2)}
@@ -420,7 +420,7 @@ export function PaymentTenderModal({
                 onClick={onOpenCustomerModal}
                 className="text-[11px] text-emerald-300 underline font-semibold hover:text-white cursor-pointer"
               >
-                Attach Patient (F7)
+                Attach Customer (F7)
               </button>
             )}
 
@@ -430,10 +430,10 @@ export function PaymentTenderModal({
                 type="button"
                 onClick={handleManualDrawerKick}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-teal-800/60 hover:bg-teal-700/80 border border-teal-500/40 text-[10px] font-bold text-teal-100 transition-colors cursor-pointer"
-                title="Test hardware cash drawer solenoid pulse"
+                title="Test opening the cash drawer"
               >
                 <Sparkles className="w-3 h-3 text-amber-300" />
-                <span>Test Drawer Kick</span>
+                <span>Open Cash Drawer</span>
               </button>
             </div>
           </div>
@@ -442,16 +442,16 @@ export function PaymentTenderModal({
         {/* Payment Method Selector Tabs (Module 2.5.1) */}
         <div className="space-y-1.5">
           <label className="block text-xs font-bold text-slate-700">
-            Select Payment Tender Mode
+            Choose Payment Method
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
             {[
               { id: "cash", label: "Cash", icon: Banknote },
-              { id: "upi", label: "Dynamic UPI", icon: QrCode },
+              { id: "upi", label: "UPI / QR", icon: QrCode },
               { id: "card", label: "Card / POS", icon: CreditCard },
               { id: "cheque", label: "Cheque", icon: FileCheck2 },
               { id: "credit", label: "Baki Khata", icon: Users },
-              { id: "split", label: "Split Multi-Tender", icon: Layers, highlight: true },
+              { id: "split", label: "Split Payment", icon: Layers, highlight: true },
             ].map((method) => {
               const Icon = method.icon;
               const isSelected = paymentMethod === method.id;

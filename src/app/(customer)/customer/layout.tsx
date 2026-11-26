@@ -10,10 +10,10 @@ export default function CustomerLayout({
       <header className="h-14 border-b border-slate-800 px-6 flex items-center justify-between bg-slate-950/80 backdrop-blur sticky top-0 z-50">
         <div className="flex items-center gap-3">
           <span className="font-bold text-emerald-400 text-lg tracking-wide">
-            Patient & Customer Portal
+            Customer & Patient Account
           </span>
           <span className="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono">
-            Self-Service
+            My Account
           </span>
         </div>
       </header>

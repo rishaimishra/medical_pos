@@ -677,7 +677,7 @@ export async function migrateJsonToDatabase(
         : 0;
 
       const custPhone = phone || `900000${String(counts.customers + 1).padStart(4, "0")}`;
-      let existing = await tx.customer.findFirst({ where: { phone: custPhone } });
+      const existing = await tx.customer.findFirst({ where: { phone: custPhone } });
       if (!existing) {
         await tx.customer.create({
           data: {

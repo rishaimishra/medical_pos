@@ -92,7 +92,7 @@ export default function SuperAdminLoginPage() {
       const json = await res.json();
 
       if (res.ok && json.authenticated) {
-        toast.success("Welcome to the CEO Command Tower!");
+        toast.success("Welcome to the CEO / Super Admin Panel!");
         router.replace("/super-admin/dashboard");
         return;
       }
@@ -146,7 +146,7 @@ export default function SuperAdminLoginPage() {
       <div className="min-h-screen bg-[#0B1120] flex items-center justify-center text-slate-200">
         <div className="flex items-center gap-3 text-sm font-semibold">
           <Loader2 className="w-5 h-5 animate-spin text-teal-400" />
-          <span>Verifying Platform Control Tower Session...</span>
+          <span>Checking CEO Login Session...</span>
         </div>
       </div>
     );
@@ -164,10 +164,10 @@ export default function SuperAdminLoginPage() {
           <div className="text-center space-y-2.5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/10 border border-teal-400/25 text-teal-300 text-[11px] font-bold uppercase tracking-wider">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Platform Governance & SaaS Control</span>
+              <span>Platform Owner &amp; Store Control</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              CEO / Super Admin Tower
+              CEO / Super Admin Panel
             </h1>
             <p className="text-xs text-slate-400 max-w-sm mx-auto">
               Restricted to platform operators. Pharmacy store admins and staff sign in at{" "}
@@ -290,7 +290,7 @@ export default function SuperAdminLoginPage() {
                   ) : (
                     <ArrowRight className="w-4 h-4" />
                   )}
-                  <span>{submitting ? "Authenticating..." : "Enter Control Tower"}</span>
+                  <span>{submitting ? "Signing in..." : "Sign In to CEO Panel"}</span>
                 </button>
               </form>
             ) : (
@@ -350,7 +350,7 @@ export default function SuperAdminLoginPage() {
                     minLength={8}
                     value={ceoPassword}
                     onChange={(e) => setCeoPassword(e.target.value)}
-                    placeholder="Strong passphrase..."
+                    placeholder="Strong password (min 8 chars)"
                     className="w-full bg-slate-950/80 border border-slate-700 focus:border-teal-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                   />
                 </div>

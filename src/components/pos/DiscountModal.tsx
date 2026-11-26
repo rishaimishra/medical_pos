@@ -150,8 +150,8 @@ export function DiscountModal({ isOpen, onClose, masterDiscounts = [] }: Discoun
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title="Apply Bill-Level Discount"
-        description="Apply promotional schemes, master policies, or custom cashier discounts"
+        title="Apply Bill Discount"
+        description="Apply store discount offers or enter a custom bill discount"
         headerIcon={
           <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center">
             <Percent className="w-5 h-5" />
@@ -162,7 +162,7 @@ export function DiscountModal({ isOpen, onClose, masterDiscounts = [] }: Discoun
         <form onSubmit={handleApply} className="space-y-4">
           {/* Subtotal card */}
           <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
-            <span className="text-slate-600 font-medium">Cart Net Subtotal:</span>
+            <span className="text-slate-600 font-medium">Bill Subtotal:</span>
             <span className="text-base font-extrabold text-slate-900">
               ₹{subtotal.toFixed(2)}
             </span>
@@ -172,7 +172,7 @@ export function DiscountModal({ isOpen, onClose, masterDiscounts = [] }: Discoun
           {masterDiscounts.length > 0 && (
             <div className="space-y-1.5">
               <label className="block text-xs font-bold text-slate-700">
-                Quick Scheme Policies
+                Saved Discount Offers
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {masterDiscounts.map((d) => {

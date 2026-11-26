@@ -225,10 +225,10 @@ export default function SuperAdminUsersPage() {
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
             <Users className="w-5 h-5 text-teal-700" />
-            <span>Global Cross-Tenant Users Directory</span>
+            <span>All Users &amp; Roles</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Inspect and govern store owners, pharmacy staff, vendor portal logins, registered patients, and SaaS platform operators.
+            View and manage store owners, pharmacy staff, supplier logins, patients, and platform team members.
           </p>
         </div>
 
@@ -238,7 +238,7 @@ export default function SuperAdminUsersPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 shadow-xs"
           >
             <UserPlus className="w-4 h-4" />
-            Add Platform Operator
+            Add Team Member
           </button>
         )}
       </div>
@@ -331,8 +331,8 @@ export default function SuperAdminUsersPage() {
               {(tab === "store_admins" || tab === "staff") && (
                 <tr>
                   <th className="py-3 px-4">User Account</th>
-                  <th className="py-3 px-4">Store Tenant</th>
-                  <th className="py-3 px-4">Branch Outlet</th>
+                  <th className="py-3 px-4">Pharmacy Store</th>
+                  <th className="py-3 px-4">Branch</th>
                   <th className="py-3 px-4">Role</th>
                   <th className="py-3 px-4">Last Login</th>
                   <th className="py-3 px-4">Status</th>
@@ -342,8 +342,8 @@ export default function SuperAdminUsersPage() {
               {tab === "suppliers" && (
                 <tr>
                   <th className="py-3 px-4">Supplier Contact</th>
-                  <th className="py-3 px-4">Vendor Company</th>
-                  <th className="py-3 px-4">Store Tenant</th>
+                  <th className="py-3 px-4">Supplier Company</th>
+                  <th className="py-3 px-4">Pharmacy Store</th>
                   <th className="py-3 px-4">Verified</th>
                   <th className="py-3 px-4">Last Login</th>
                   <th className="py-3 px-4">Status</th>
@@ -685,7 +685,7 @@ export default function SuperAdminUsersPage() {
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Shield className="w-4 h-4 text-teal-700" />
-                <h2 className="text-sm font-extrabold text-slate-900">Add Platform Operator (CEO Only)</h2>
+                <h2 className="text-sm font-extrabold text-slate-900">Add Team Member (CEO Only)</h2>
               </div>
               <button
                 onClick={() => setShowAddOperator(false)}
@@ -740,7 +740,7 @@ export default function SuperAdminUsersPage() {
                   required
                   value={opForm.email}
                   onChange={(e) => setOpForm((s) => ({ ...s, email: e.target.value }))}
-                  placeholder="priya@medipos.saas"
+                  placeholder="priya@pharmacy.com"
                   className="w-full px-3 py-2 rounded-lg border border-slate-200"
                 />
               </div>
@@ -770,7 +770,7 @@ export default function SuperAdminUsersPage() {
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 text-white font-semibold hover:bg-teal-800 disabled:opacity-50"
                 >
                   {creatingOperator && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Create Operator
+                  Create Team Member
                 </button>
               </div>
             </form>

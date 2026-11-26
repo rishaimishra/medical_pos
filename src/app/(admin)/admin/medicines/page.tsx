@@ -173,8 +173,8 @@ export default function MedicinesCatalogPage() {
         scopeFilter === "all"
           ? "all"
           : activeBranch?.id
-          ? activeBranch.id.toString()
-          : "all";
+            ? activeBranch.id.toString()
+            : "all";
 
       const params = new URLSearchParams({
         page: currentPage.toString(),
@@ -190,7 +190,7 @@ export default function MedicinesCatalogPage() {
       const json = await res.json();
 
       if (!res.ok || !json.success) {
-        throw new Error(json.message || "Failed to load medicine catalog.");
+        throw new Error(json.message || "Failed to load medicines list.");
       }
 
       setMedicines(json.data || []);
@@ -202,7 +202,7 @@ export default function MedicinesCatalogPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, debouncedSearch, categoryFilter, scheduleFilter, stockFilter, activeBranch?.id, scopeFilter]);
+  }, [currentPage, debouncedSearch, categoryFilter, scheduleFilter, stockFilter, activeBranch, scopeFilter]);
 
   useEffect(() => {
     fetchMedicines();
@@ -332,7 +332,7 @@ export default function MedicinesCatalogPage() {
 
     const confirmed = await confirmAction({
       title: "Delete Medicine?",
-      message: `Are you sure you want to permanently delete "${m.name}"? This action is audited.`,
+      message: `Are you sure you want to permanently delete "${m.name}"? This delete will be saved in activity logs.`,
       confirmText: "Delete Medicine",
       type: "danger",
     });
@@ -435,14 +435,14 @@ export default function MedicinesCatalogPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-              Medicine Master Catalog
+              Medicines List
             </h1>
             <span className="px-2.5 py-0.5 rounded-full bg-[#1F4E5B]/10 text-[#1F4E5B] text-[10px] font-black tracking-wider uppercase">
-              Screen 9 • Catalog Master
+              Store Catalog
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Administer brand trade names, chemical compositions, rack/shelf locators, packaging ratios, and regulatory schedules.
+            Manage medicine names, salts, shelf/rack locations, strip-to-tablet counts, and Schedule H/H1 types.
           </p>
         </div>
 
@@ -468,7 +468,7 @@ export default function MedicinesCatalogPage() {
             }
             download
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all shadow-2xs"
-            title="Export full catalog to CSV with UTF-8 BOM"
+            title="Download full medicines list as CSV"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
             <span>Export</span>
@@ -508,17 +508,17 @@ export default function MedicinesCatalogPage() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-700">Active Inventory Outlet:</span>
+              <span className="text-xs font-bold text-slate-700">Selected Branch:</span>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-[#1F4E5B] text-white">
                 {scopeFilter === "active" && activeBranch
                   ? `${activeBranch.name} (${activeBranch.code})`
-                  : "All Outlets Combined (Global HQ View)"}
+                  : "All Branches Combined"}
               </span>
             </div>
             <p className="text-[11px] text-slate-500 mt-0.5">
               {scopeFilter === "active" && activeBranch
-                ? `Showing inventory stock physically present at ${activeBranch.name}. Switching branches in the top navbar updates this stock view immediately.`
-                : "Aggregating medicine stock and batch counts across all store locations in your network."}
+                ? `Showing stock available at ${activeBranch.name}. Switching branches at the top updates this view.`
+                : "Showing combined medicine stock and batches across all your branches."}
             </p>
           </div>
         </div>
@@ -529,20 +529,18 @@ export default function MedicinesCatalogPage() {
             <button
               type="button"
               onClick={() => setScopeFilter("active")}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                scopeFilter === "active"
-                  ? "bg-white text-[#1F4E5B] shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${scopeFilter === "active"
+                ? "bg-white text-[#1F4E5B] shadow-2xs"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               Outlet: {activeBranch?.code || "Active"}
             </button>
             <button
               type="button"
               onClick={() => setScopeFilter("all")}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                scopeFilter === "all" ? "bg-white text-[#1F4E5B] shadow-2xs" : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${scopeFilter === "all" ? "bg-white text-[#1F4E5B] shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               All Outlets
             </button>
@@ -584,7 +582,7 @@ export default function MedicinesCatalogPage() {
           </div>
           <div>
             <div className="text-xl font-black text-slate-900 tracking-tight">{stats.totalMedicines}</div>
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Catalog Medicines</div>
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Total Medicines</div>
           </div>
         </div>
 
@@ -679,7 +677,7 @@ export default function MedicinesCatalogPage() {
             >
               <option value="all">All Stock Status</option>
               <option value="in_stock">In Stock</option>
-              <option value="low_stock">Low Stock (≤ Threshold)</option>
+              <option value="low_stock">Low Stock (Below Limit)</option>
               <option value="out_of_stock">Out of Stock</option>
             </select>
           </div>
@@ -702,7 +700,7 @@ export default function MedicinesCatalogPage() {
         {loading ? (
           <div className="p-16 flex flex-col items-center justify-center gap-3">
             <Loader2 className="w-7 h-7 animate-spin text-[#1F4E5B]" />
-            <p className="text-xs font-bold text-slate-600">Loading medicine catalog...</p>
+            <p className="text-xs font-bold text-slate-600">Loading medicines list...</p>
           </div>
         ) : medicines.length === 0 ? (
           <div className="p-16 flex flex-col items-center justify-center gap-3 text-center">
@@ -746,19 +744,19 @@ export default function MedicinesCatalogPage() {
                     m.scheduleType === "schedule_h1"
                       ? "bg-rose-100 text-rose-800 border-rose-200 font-black"
                       : m.scheduleType === "schedule_h"
-                      ? "bg-amber-100 text-amber-800 border-amber-200 font-black"
-                      : m.scheduleType === "narcotic"
-                      ? "bg-purple-100 text-purple-900 border-purple-200 font-black"
-                      : "bg-slate-100 text-slate-600 border-slate-200 font-medium";
+                        ? "bg-amber-100 text-amber-800 border-amber-200 font-black"
+                        : m.scheduleType === "narcotic"
+                          ? "bg-purple-100 text-purple-900 border-purple-200 font-black"
+                          : "bg-slate-100 text-slate-600 border-slate-200 font-medium";
 
                   const scheduleLabel =
                     m.scheduleType === "schedule_h1"
                       ? "Schedule H1 [Rx]"
                       : m.scheduleType === "schedule_h"
-                      ? "Schedule H [Rx]"
-                      : m.scheduleType === "narcotic"
-                      ? "Narcotic [Strict]"
-                      : "Regular (OTC)";
+                        ? "Schedule H [Rx]"
+                        : m.scheduleType === "narcotic"
+                          ? "Narcotic [Strict]"
+                          : "Regular (OTC)";
 
                   return (
                     <tr key={m.id} className="hover:bg-slate-50/60 transition-colors">
@@ -833,13 +831,12 @@ export default function MedicinesCatalogPage() {
                       <td className="py-3.5 px-3 text-center">
                         <div className="flex flex-col items-center">
                           <span
-                            className={`font-mono font-black text-xs ${
-                              m.stockSummary.isOutOfStock
-                                ? "text-rose-600"
-                                : m.stockSummary.isLowStock
+                            className={`font-mono font-black text-xs ${m.stockSummary.isOutOfStock
+                              ? "text-rose-600"
+                              : m.stockSummary.isLowStock
                                 ? "text-amber-600"
                                 : "text-emerald-700"
-                            }`}
+                              }`}
                           >
                             {m.stockSummary.totalQuantity} {m.packaging.looseUnit}s
                           </span>
@@ -940,10 +937,10 @@ export default function MedicinesCatalogPage() {
                 </div>
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900">
-                    {editingMed ? "Edit Medicine Master" : "Add Medicine to Catalog"}
+                    {editingMed ? "Edit Medicine" : "Add New Medicine"}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Set up clinical composition, physical rack placement, and packaging ratios.
+                    Set medicine formula, shelf location, and pack size.
                   </p>
                 </div>
               </div>
@@ -1173,7 +1170,7 @@ export default function MedicinesCatalogPage() {
                         className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:border-[#1F4E5B] focus:outline-none bg-white cursor-pointer"
                       >
                         <option value="normal">Regular Over-The-Counter (OTC)</option>
-                        <option value="schedule_h">Schedule H (Doctor Prescription Mandatory)</option>
+                        <option value="schedule_h">Schedule H (Doctor Prescription Required)</option>
                         <option value="schedule_h1">Schedule H1 (Prescription Register & High Alert)</option>
                         <option value="narcotic">Narcotic & Psychotropic Substance (Locked)</option>
                       </select>
@@ -1211,7 +1208,7 @@ export default function MedicinesCatalogPage() {
 
                     {/* Low Stock Alert Threshold */}
                     <div className="space-y-1 sm:col-span-2">
-                      <label className="block text-xs font-bold text-slate-700">Minimum Stock Alert Threshold</label>
+                      <label className="block text-xs font-bold text-slate-700">Low Stock Alert Limit</label>
                       <input
                         type="number"
                         min="0"
@@ -1232,7 +1229,7 @@ export default function MedicinesCatalogPage() {
 
                 {/* 5. Description */}
                 <div className="space-y-1 pt-2 border-t border-slate-100">
-                  <label className="block text-xs font-bold text-slate-700">Clinical Indication / Description</label>
+                  <label className="block text-xs font-bold text-slate-700">Medicine Details / Notes</label>
                   <textarea
                     rows={2}
                     value={formData.description}
@@ -1262,7 +1259,7 @@ export default function MedicinesCatalogPage() {
                     className="px-5 py-2 rounded-xl bg-[#1F4E5B] hover:bg-[#163a44] text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-sm disabled:opacity-50"
                   >
                     {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>{editingMed ? "Save Changes" : "Add to Catalog"}</span>
+                    <span>{editingMed ? "Save Changes" : "Save Medicine"}</span>
                   </button>
                 </div>
               </div>
@@ -1337,11 +1334,10 @@ export default function MedicinesCatalogPage() {
                         handleProcessUploadedFile(files[0]);
                       }
                     }}
-                    className={`border-2 border-dashed rounded-3xl p-8 flex flex-col items-center justify-center text-center transition-all ${
-                      isDragging
-                        ? "border-[#1F4E5B] bg-[#EAF2F4]/40 scale-[1.01]"
-                        : "border-slate-200 hover:border-[#1F4E5B] bg-slate-50/50"
-                    }`}
+                    className={`border-2 border-dashed rounded-3xl p-8 flex flex-col items-center justify-center text-center transition-all ${isDragging
+                      ? "border-[#1F4E5B] bg-[#EAF2F4]/40 scale-[1.01]"
+                      : "border-slate-200 hover:border-[#1F4E5B] bg-slate-50/50"
+                      }`}
                   >
                     <FileSpreadsheet className="w-10 h-10 text-[#1F4E5B] mb-2" />
                     <h4 className="text-sm font-bold text-slate-800">
@@ -1410,13 +1406,12 @@ export default function MedicinesCatalogPage() {
                               <td className="py-2 px-3 text-slate-400 font-mono text-[11px]">{r.rowIdx}</td>
                               <td className="py-2 px-3">
                                 <span
-                                  className={`text-[9px] px-2 py-0.5 rounded-full font-black uppercase ${
-                                    r.status === "ready"
-                                      ? "bg-emerald-100 text-emerald-800"
-                                      : r.status === "duplicate"
+                                  className={`text-[9px] px-2 py-0.5 rounded-full font-black uppercase ${r.status === "ready"
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : r.status === "duplicate"
                                       ? "bg-amber-100 text-amber-800"
                                       : "bg-rose-100 text-rose-800"
-                                  }`}
+                                    }`}
                                 >
                                   {r.status}
                                 </span>
@@ -1519,8 +1514,9 @@ export default function MedicinesCatalogPage() {
               ) : (
                 selectedMedForBatches.batches.map((b) => {
                   const expDate = new Date(b.expiryDate);
-                  const isExpired = expDate.getTime() < Date.now();
-                  const daysToExpiry = Math.ceil((expDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+                  const todayTs = new Date().setHours(0, 0, 0, 0);
+                  const isExpired = expDate.getTime() < todayTs;
+                  const daysToExpiry = Math.ceil((expDate.getTime() - todayTs) / (1000 * 60 * 60 * 24));
 
                   return (
                     <div
@@ -1547,9 +1543,8 @@ export default function MedicinesCatalogPage() {
                             Exp: {expDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" })}
                           </span>
                           <span
-                            className={`font-bold ${
-                              isExpired ? "text-rose-600" : daysToExpiry <= 90 ? "text-amber-600" : "text-emerald-700"
-                            }`}
+                            className={`font-bold ${isExpired ? "text-rose-600" : daysToExpiry <= 90 ? "text-amber-600" : "text-emerald-700"
+                              }`}
                           >
                             {isExpired ? "EXPIRED" : `${daysToExpiry} days left`}
                           </span>

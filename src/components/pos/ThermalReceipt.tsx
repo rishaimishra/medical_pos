@@ -104,8 +104,8 @@ export function ThermalReceipt({
         <div className="flex justify-between">
           <span>Date/Time:</span>
           <span>
-            {new Date(saleData.createdAt || Date.now()).toLocaleDateString("en-IN")}{" "}
-            {new Date(saleData.createdAt || Date.now()).toLocaleTimeString("en-IN", {
+            {(saleData.createdAt ? new Date(saleData.createdAt) : new Date()).toLocaleDateString("en-IN")}{" "}
+            {(saleData.createdAt ? new Date(saleData.createdAt) : new Date()).toLocaleTimeString("en-IN", {
               hour: "2-digit",
               minute: "2-digit",
             })}

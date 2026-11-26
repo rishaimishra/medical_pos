@@ -194,7 +194,7 @@ export default function FinancialsPage() {
           setBranches(list);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [applyDatePreset]);
 
   // ==========================================
@@ -359,7 +359,7 @@ export default function FinancialsPage() {
           cashIncomes +
           cashBakiCollections -
           cashSupplierPayouts) *
-          100
+        100
       ) / 100
     );
   }, [drawerSummary, openingFloat]);
@@ -411,7 +411,7 @@ export default function FinancialsPage() {
       // Play audio chime
       try {
         playCashDrawerSound();
-      } catch {}
+      } catch { }
 
       // Reset counting desk
       setDenominations({
@@ -532,10 +532,10 @@ export default function FinancialsPage() {
             </div>
             <div>
               <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                Financial Ledger & Cash Drawer Closing
+                Accounts &amp; Day-End Cash Close
               </h1>
               <p className="text-xs text-slate-500 font-medium">
-                Unified master ledger, operational overheads, and day-end shift register Z-Reports
+                Track all money coming in &amp; going out, shop expenses, and daily cash box closing
               </p>
             </div>
           </div>
@@ -587,36 +587,33 @@ export default function FinancialsPage() {
       <div className="flex border-b border-slate-200 gap-1 sm:gap-2">
         <button
           onClick={() => setActiveTab("ledger")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition ${
-            activeTab === "ledger"
-              ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition ${activeTab === "ledger"
+            ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
+            : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
         >
           <Layers className="h-4 w-4" />
-          Master Financial Ledger (2.13.1)
+          All Accounts History
         </button>
         <button
           onClick={() => setActiveTab("expenses")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition ${
-            activeTab === "expenses"
-              ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition ${activeTab === "expenses"
+            ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
+            : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
         >
           <FileText className="h-4 w-4" />
-          General Expenses & Incomes (2.12.1)
+          Shop Expenses &amp; Other Income
         </button>
         <button
           onClick={() => setActiveTab("drawer")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition ${
-            activeTab === "drawer"
-              ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition ${activeTab === "drawer"
+            ? "border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
+            : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
         >
           <Coins className="h-4 w-4" />
-          Day-End Cash Drawer & Z-Report (2.12.2)
+          Day-End Cash Box Close
         </button>
       </div>
 
@@ -631,19 +628,18 @@ export default function FinancialsPage() {
               <button
                 key={preset}
                 onClick={() => applyDatePreset(preset)}
-                className={`px-2.5 py-1 rounded-md font-semibold capitalize transition ${
-                  datePreset === preset
-                    ? "bg-teal-600 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
+                className={`px-2.5 py-1 rounded-md font-semibold capitalize transition ${datePreset === preset
+                  ? "bg-teal-600 text-white"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
               >
                 {preset === "today"
                   ? "Today"
                   : preset === "yesterday"
-                  ? "Yesterday"
-                  : preset === "last7"
-                  ? "Last 7 Days"
-                  : "This Month"}
+                    ? "Yesterday"
+                    : preset === "last7"
+                      ? "Last 7 Days"
+                      : "This Month"}
               </button>
             ))}
           </div>
@@ -681,7 +677,7 @@ export default function FinancialsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="flex items-center justify-between text-slate-500 mb-1">
-                <span className="text-xs font-bold uppercase tracking-wider">Total Inflow (Credits)</span>
+                <span className="text-xs font-bold uppercase tracking-wider">Money Received (+)</span>
                 <div className="h-7 w-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
                   <ArrowDownLeft className="h-4 w-4" />
                 </div>
@@ -689,12 +685,12 @@ export default function FinancialsPage() {
               <p className="text-2xl font-black text-emerald-700">
                 ₹{ledgerSummary.totalCredit.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Sales & Baki Khata Collections</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Sales &amp; Baki Khata Collections</p>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="flex items-center justify-between text-slate-500 mb-1">
-                <span className="text-xs font-bold uppercase tracking-wider">Total Outflow (Debits)</span>
+                <span className="text-xs font-bold uppercase tracking-wider">Money Paid Out (-)</span>
                 <div className="h-7 w-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
                   <ArrowUpRight className="h-4 w-4" />
                 </div>
@@ -702,39 +698,37 @@ export default function FinancialsPage() {
               <p className="text-2xl font-black text-rose-700">
                 ₹{ledgerSummary.totalDebit.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">POs, Refunds, Overhead Expenses</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Supplier Bills, Refunds, Shop Expenses</p>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="flex items-center justify-between text-slate-500 mb-1">
-                <span className="text-xs font-bold uppercase tracking-wider">Net Cash / Book Flow</span>
+                <span className="text-xs font-bold uppercase tracking-wider">Net Balance</span>
                 <div
-                  className={`h-7 w-7 rounded-lg flex items-center justify-center ${
-                    ledgerSummary.netCashFlow >= 0 ? "bg-teal-100 text-teal-700" : "bg-amber-100 text-amber-700"
-                  }`}
+                  className={`h-7 w-7 rounded-lg flex items-center justify-center ${ledgerSummary.netCashFlow >= 0 ? "bg-teal-100 text-teal-700" : "bg-amber-100 text-amber-700"
+                    }`}
                 >
                   <DollarSign className="h-4 w-4" />
                 </div>
               </div>
               <p
-                className={`text-2xl font-black ${
-                  ledgerSummary.netCashFlow >= 0 ? "text-teal-700" : "text-amber-700"
-                }`}
+                className={`text-2xl font-black ${ledgerSummary.netCashFlow >= 0 ? "text-teal-700" : "text-amber-700"
+                  }`}
               >
                 ₹{ledgerSummary.netCashFlow.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Credits - Debits balance</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Money Received minus Paid Out</p>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="flex items-center justify-between text-slate-500 mb-1">
-                <span className="text-xs font-bold uppercase tracking-wider">Transactions</span>
+                <span className="text-xs font-bold uppercase tracking-wider">Total Entries</span>
                 <div className="h-7 w-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
                   <Layers className="h-4 w-4" />
                 </div>
               </div>
               <p className="text-2xl font-black text-slate-800">{ledgerSummary.totalTransactions}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Chronologically reconciled records</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Sorted by date</p>
             </div>
           </div>
 
@@ -836,19 +830,18 @@ export default function FinancialsPage() {
                           </td>
                           <td className="py-2.5 px-3">
                             <span
-                              className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                entry.source === "sale"
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : entry.source === "purchase"
+                              className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${entry.source === "sale"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : entry.source === "purchase"
                                   ? "bg-indigo-100 text-indigo-800"
                                   : entry.source === "return"
-                                  ? "bg-rose-100 text-rose-800"
-                                  : entry.source === "expense"
-                                  ? "bg-amber-100 text-amber-800"
-                                  : entry.source === "income"
-                                  ? "bg-teal-100 text-teal-800"
-                                  : "bg-blue-100 text-blue-800"
-                              }`}
+                                    ? "bg-rose-100 text-rose-800"
+                                    : entry.source === "expense"
+                                      ? "bg-amber-100 text-amber-800"
+                                      : entry.source === "income"
+                                        ? "bg-teal-100 text-teal-800"
+                                        : "bg-blue-100 text-blue-800"
+                                }`}
                             >
                               {entry.category}
                             </span>
@@ -961,7 +954,7 @@ export default function FinancialsPage() {
                 </div>
               </div>
               <p className="text-2xl font-black text-slate-800">{expenseSummary.totalRecords}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Audit-tracked vouchers</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Saved expense &amp; income entries</p>
             </div>
           </div>
 
@@ -973,11 +966,10 @@ export default function FinancialsPage() {
                 <button
                   key={cat}
                   onClick={() => setExpenseCategory(expenseCategory === cat ? "all" : cat)}
-                  className={`px-2.5 py-1 rounded-lg border font-medium whitespace-nowrap transition ${
-                    expenseCategory === cat
-                      ? "bg-teal-600 text-white border-teal-600"
-                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg border font-medium whitespace-nowrap transition ${expenseCategory === cat
+                    ? "bg-teal-600 text-white border-teal-600"
+                    : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                    }`}
                 >
                   {cat}: ₹{stat.total.toFixed(0)} ({stat.count})
                 </button>
@@ -1083,9 +1075,8 @@ export default function FinancialsPage() {
                           </td>
                           <td className="py-2.5 px-3">
                             <span
-                              className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                isIncome ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
-                              }`}
+                              className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${isIncome ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
+                                }`}
                             >
                               {exp.type}
                             </span>
@@ -1103,9 +1094,8 @@ export default function FinancialsPage() {
                             {exp.paymentMode}
                           </td>
                           <td
-                            className={`py-2.5 px-4 text-right font-bold font-mono whitespace-nowrap ${
-                              isIncome ? "text-emerald-700" : "text-slate-900"
-                            }`}
+                            className={`py-2.5 px-4 text-right font-bold font-mono whitespace-nowrap ${isIncome ? "text-emerald-700" : "text-slate-900"
+                              }`}
                           >
                             ₹{Number(exp.amount).toFixed(2)}
                           </td>
@@ -1147,23 +1137,21 @@ export default function FinancialsPage() {
           <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
             <button
               onClick={() => setDrawerSubTab("closingDesk")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                drawerSubTab === "closingDesk"
-                  ? "bg-teal-600 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${drawerSubTab === "closingDesk"
+                ? "bg-teal-600 text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
             >
-              Close Register & Generate Z-Report
+              Close Register & Save Day Close
             </button>
             <button
               onClick={() => setDrawerSubTab("history")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                drawerSubTab === "history"
-                  ? "bg-teal-600 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${drawerSubTab === "history"
+                ? "bg-teal-600 text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
             >
-              Past Z-Reports Archive
+              Past Day Close Reports
             </button>
           </div>
 
@@ -1180,9 +1168,9 @@ export default function FinancialsPage() {
                         Shift started:{" "}
                         {drawerSummary
                           ? new Date(drawerSummary.shift.shiftStart).toLocaleString("en-IN", {
-                              dateStyle: "short",
-                              timeStyle: "short",
-                            })
+                            dateStyle: "short",
+                            timeStyle: "short",
+                          })
                           : "-"}
                       </p>
                     </div>
@@ -1198,7 +1186,7 @@ export default function FinancialsPage() {
                   {/* Opening Float Input */}
                   <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5">
                     <label className="text-[11px] font-bold text-slate-700 flex items-center justify-between">
-                      <span>1. Opening Drawer Float (₹)</span>
+                      <span>1. Starting Cash in Box (₹)</span>
                       <span className="text-[10px] text-slate-400 font-normal">Starting Cash</span>
                     </label>
                     <input
@@ -1228,7 +1216,7 @@ export default function FinancialsPage() {
                     </div>
 
                     <div className="flex justify-between py-1 text-slate-700">
-                      <span>4. Cash Operational Expenses (-)</span>
+                      <span>4. Shop Cash Expenses (-)</span>
                       <span className="font-bold font-mono text-rose-700">
                         -₹{drawerSummary?.figures.cashExpenses.toFixed(2) || "0.00"}
                       </span>
@@ -1243,7 +1231,7 @@ export default function FinancialsPage() {
 
                     {(drawerSummary?.figures.cashBakiCollections ?? 0) > 0 && (
                       <div className="flex justify-between py-1 text-slate-700">
-                        <span>6. Cash Baki Khata Collections (+)</span>
+                        <span>6. Customer Baki Collected in Cash (+)</span>
                         <span className="font-bold font-mono text-emerald-700">
                           +₹{(drawerSummary?.figures.cashBakiCollections || 0).toFixed(2)}
                         </span>
@@ -1252,7 +1240,7 @@ export default function FinancialsPage() {
 
                     {(drawerSummary?.figures.cashSupplierPayouts ?? 0) > 0 && (
                       <div className="flex justify-between py-1 text-slate-700">
-                        <span>7. Cash Supplier Payouts (-)</span>
+                        <span>7. Paid to Suppliers in Cash (-)</span>
                         <span className="font-bold font-mono text-rose-700">
                           -₹{(drawerSummary?.figures.cashSupplierPayouts || 0).toFixed(2)}
                         </span>
@@ -1269,7 +1257,7 @@ export default function FinancialsPage() {
                   {/* Non-Cash Channels Info Card */}
                   <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 text-[11px] text-slate-600 space-y-1">
                     <span className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">
-                      Other Electronic Channels (Bank/Digital):
+                      Other Payment Methods (Online / Credit):
                     </span>
                     <div className="flex justify-between">
                       <span>• UPI / QR Payments:</span>
@@ -1298,7 +1286,7 @@ export default function FinancialsPage() {
                 <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                     <div>
-                      <h3 className="font-bold text-slate-900 text-sm">Physical Currency Denominations</h3>
+                      <h3 className="font-bold text-slate-900 text-sm">Count Your Notes &amp; Coins</h3>
                       <p className="text-[11px] text-slate-500">
                         Count physical notes and coins currently inside the cash drawer
                       </p>
@@ -1376,13 +1364,12 @@ export default function FinancialsPage() {
 
                   {/* Reconciliation Banner */}
                   <div
-                    className={`rounded-xl p-4 border flex items-center justify-between ${
-                      cashDifference === 0
-                        ? "bg-emerald-50 border-emerald-300 text-emerald-900"
-                        : cashDifference > 0
+                    className={`rounded-xl p-4 border flex items-center justify-between ${cashDifference === 0
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                      : cashDifference > 0
                         ? "bg-blue-50 border-blue-300 text-blue-900"
                         : "bg-rose-50 border-rose-300 text-rose-900"
-                    }`}
+                      }`}
                   >
                     <div>
                       <div className="flex items-center gap-2">
@@ -1395,14 +1382,14 @@ export default function FinancialsPage() {
                         )}
                         <span className="font-black text-sm uppercase tracking-wide">
                           {cashDifference === 0
-                            ? "Exact Match (Zero Discrepancy)"
+                            ? "Cash Box Matched!"
                             : cashDifference > 0
-                            ? `Cash Excess: +₹${cashDifference.toFixed(2)}`
-                            : `Cash Shortage: -₹${Math.abs(cashDifference).toFixed(2)}`}
+                              ? `Extra Cash Found: +₹${cashDifference.toFixed(2)}`
+                              : `Cash Shortfall: -₹${Math.abs(cashDifference).toFixed(2)}`}
                         </span>
                       </div>
                       <p className="text-xs mt-0.5 opacity-80">
-                        Physical Counted: ₹{countedPhysicalCash.toFixed(2)} vs Expected: ₹
+                        Cash Counted: ₹{countedPhysicalCash.toFixed(2)} vs Expected: ₹
                         {currentExpectedCash.toFixed(2)}
                       </p>
                     </div>
@@ -1413,7 +1400,7 @@ export default function FinancialsPage() {
                       className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-black tracking-wide uppercase transition shadow-sm disabled:opacity-50"
                     >
                       <Printer className="h-4 w-4" />
-                      {closingDrawer ? "Closing..." : "Submit & Close Shift (Z-Report)"}
+                      {closingDrawer ? "Closing..." : "Submit & Close Shift"}
                     </button>
                   </div>
                 </div>
@@ -1429,7 +1416,7 @@ export default function FinancialsPage() {
                 <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Shift Closings</span>
                   <p className="text-2xl font-black text-slate-900 mt-1">{closingsSummary.totalClosings}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Z-Reports recorded</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Day close reports saved</p>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Exact Matches</span>
@@ -1439,12 +1426,12 @@ export default function FinancialsPage() {
                 <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Cash Excess Incidents</span>
                   <p className="text-2xl font-black text-blue-700 mt-1">{closingsSummary.statusCounts.excess}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Cashier drawer surpluses</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Extra cash found in drawer</p>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Cash Shortage Incidents</span>
                   <p className="text-2xl font-black text-rose-700 mt-1">{closingsSummary.statusCounts.shortage}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Cashier drawer deficits</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Cash short in drawer</p>
                 </div>
               </div>
 
@@ -1456,11 +1443,10 @@ export default function FinancialsPage() {
                     <button
                       key={st}
                       onClick={() => setClosingStatusFilter(st)}
-                      className={`px-2.5 py-1 rounded-md font-semibold capitalize transition ${
-                        closingStatusFilter === st
-                          ? "bg-teal-600 text-white"
-                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                      }`}
+                      className={`px-2.5 py-1 rounded-md font-semibold capitalize transition ${closingStatusFilter === st
+                        ? "bg-teal-600 text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        }`}
                     >
                       {st}
                     </button>
@@ -1482,7 +1468,7 @@ export default function FinancialsPage() {
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[10px]">
-                        <th className="py-3 px-4">Z-Report #</th>
+                        <th className="py-3 px-4">Report #</th>
                         <th className="py-3 px-3">Closed Date &amp; Time</th>
                         <th className="py-3 px-3">Branch</th>
                         <th className="py-3 px-3">Cashier</th>
@@ -1498,14 +1484,14 @@ export default function FinancialsPage() {
                         <tr>
                           <td colSpan={9} className="py-12 text-center text-slate-400">
                             <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-teal-600" />
-                            Loading Z-Reports...
+                            Loading day close reports...
                           </td>
                         </tr>
                       ) : closings.length === 0 ? (
                         <tr>
                           <td colSpan={9} className="py-12 text-center text-slate-400">
                             <FileText className="h-8 w-8 mx-auto mb-2 text-slate-300" />
-                            No Z-Reports found for selected criteria.
+                            No day close reports found for selected filters.
                           </td>
                         </tr>
                       ) : (
@@ -1535,25 +1521,23 @@ export default function FinancialsPage() {
                                 ₹{Number(c.countedCash).toFixed(2)}
                               </td>
                               <td
-                                className={`py-2.5 px-3 text-right font-mono font-bold ${
-                                  diff === 0
-                                    ? "text-slate-500"
-                                    : diff > 0
+                                className={`py-2.5 px-3 text-right font-mono font-bold ${diff === 0
+                                  ? "text-slate-500"
+                                  : diff > 0
                                     ? "text-blue-700"
                                     : "text-rose-700"
-                                }`}
+                                  }`}
                               >
                                 {diff === 0 ? "₹0.00" : diff > 0 ? `+₹${diff.toFixed(2)}` : `-₹${Math.abs(diff).toFixed(2)}`}
                               </td>
                               <td className="py-2.5 px-3 text-center">
                                 <span
-                                  className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                    c.status === "exact"
-                                      ? "bg-emerald-100 text-emerald-800"
-                                      : c.status === "excess"
+                                  className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${c.status === "exact"
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : c.status === "excess"
                                       ? "bg-blue-100 text-blue-800"
                                       : "bg-rose-100 text-rose-800"
-                                  }`}
+                                    }`}
                                 >
                                   {c.status}
                                 </span>
@@ -1568,7 +1552,7 @@ export default function FinancialsPage() {
                                         setActiveZReport(data.closing);
                                       }
                                     } catch {
-                                      alert("Failed to load Z-Report");
+                                      alert("Failed to load day close report");
                                     }
                                   }}
                                   className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded font-bold text-[11px] transition"
@@ -1617,18 +1601,16 @@ export default function FinancialsPage() {
                 <button
                   type="button"
                   onClick={() => setNewExpense((p) => ({ ...p, type: "expense" }))}
-                  className={`py-1.5 rounded-md font-bold transition ${
-                    newExpense.type === "expense" ? "bg-white text-rose-700 shadow-xs" : "text-slate-600"
-                  }`}
+                  className={`py-1.5 rounded-md font-bold transition ${newExpense.type === "expense" ? "bg-white text-rose-700 shadow-xs" : "text-slate-600"
+                    }`}
                 >
                   Operational Expense (-)
                 </button>
                 <button
                   type="button"
                   onClick={() => setNewExpense((p) => ({ ...p, type: "income" }))}
-                  className={`py-1.5 rounded-md font-bold transition ${
-                    newExpense.type === "income" ? "bg-white text-emerald-700 shadow-xs" : "text-slate-600"
-                  }`}
+                  className={`py-1.5 rounded-md font-bold transition ${newExpense.type === "income" ? "bg-white text-emerald-700 shadow-xs" : "text-slate-600"
+                    }`}
                 >
                   Extra Income / Revenue (+)
                 </button>
@@ -1868,7 +1850,7 @@ export default function FinancialsPage() {
           <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <span className="font-bold text-xs uppercase tracking-wider text-slate-500">
-                Register Shift Z-Report
+                Shift Day Close Report
               </span>
               <button
                 onClick={() => setActiveZReport(null)}
@@ -1888,7 +1870,7 @@ export default function FinancialsPage() {
                   {activeZReport.branch?.address || activeZReport.store?.storeAddress || ""}
                 </p>
                 <p className="font-extrabold uppercase pt-1 tracking-wide">
-                  --- DAY-END CASH DRAWER Z-REPORT ---
+                  --- DAY-END CASH DRAWER REPORT ---
                 </p>
                 <p className="font-bold text-xs pt-0.5">{activeZReport.closingNumber}</p>
               </div>
@@ -1946,15 +1928,14 @@ export default function FinancialsPage() {
                   <span>₹{Number(activeZReport.countedCash).toFixed(2)}</span>
                 </div>
                 <div
-                  className={`flex justify-between font-black pt-1 border-t border-slate-400 ${
-                    activeZReport.status === "exact"
-                      ? "text-emerald-800"
-                      : activeZReport.status === "excess"
+                  className={`flex justify-between font-black pt-1 border-t border-slate-400 ${activeZReport.status === "exact"
+                    ? "text-emerald-800"
+                    : activeZReport.status === "excess"
                       ? "text-blue-800"
                       : "text-rose-800"
-                  }`}
+                    }`}
                 >
-                  <span>RECONCILIATION:</span>
+                  <span>CASH CHECK:</span>
                   <span>
                     {activeZReport.status.toUpperCase()} (
                     {Number(activeZReport.difference) >= 0 ? "+" : ""}
@@ -2008,7 +1989,7 @@ export default function FinancialsPage() {
                 className="px-4 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Print Z-Report
+                Print Day Close Report
               </button>
             </div>
           </div>

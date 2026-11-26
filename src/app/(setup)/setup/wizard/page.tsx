@@ -473,13 +473,12 @@ export default function SetupWizardPage() {
       {/* Floating Toast Notification */}
       {toastMessage && (
         <div
-          className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl animate-in fade-in slide-in-from-top-4 duration-200 ${
-            toastMessage.type === "success"
+          className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl animate-in fade-in slide-in-from-top-4 duration-200 ${toastMessage.type === "success"
               ? "bg-[#EAF5F0] border-emerald-200 text-[#0F6E56]"
               : toastMessage.type === "error"
-              ? "bg-rose-50 border-rose-200 text-rose-700"
-              : "bg-white border-slate-200 text-slate-800"
-          }`}
+                ? "bg-rose-50 border-rose-200 text-rose-700"
+                : "bg-white border-slate-200 text-slate-800"
+            }`}
         >
           {toastMessage.type === "success" && <CheckCircle2 className="w-5 h-5 text-[#0F6E56]" />}
           {toastMessage.type === "error" && <AlertCircle className="w-5 h-5 text-rose-600" />}
@@ -530,29 +529,26 @@ export default function SetupWizardPage() {
             return (
               <div
                 key={item.id}
-                className={`p-3 rounded-2xl border transition-all text-center flex flex-col items-center gap-1.5 ${
-                  isActive
+                className={`p-3 rounded-2xl border transition-all text-center flex flex-col items-center gap-1.5 ${isActive
                     ? "bg-[#EAF5F0] border-[#0F6E56] shadow-xs"
                     : isCompleted
-                    ? "bg-emerald-50/60 border-emerald-200 text-[#0F6E56]"
-                    : "bg-slate-50 border-slate-200 text-slate-400"
-                }`}
+                      ? "bg-emerald-50/60 border-emerald-200 text-[#0F6E56]"
+                      : "bg-slate-50 border-slate-200 text-slate-400"
+                  }`}
               >
                 <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${
-                    isActive
+                  className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${isActive
                       ? "bg-[#0F6E56] text-white"
                       : isCompleted
-                      ? "bg-[#0F6E56] text-white"
-                      : "bg-slate-200 text-slate-500"
-                  }`}
+                        ? "bg-[#0F6E56] text-white"
+                        : "bg-slate-200 text-slate-500"
+                    }`}
                 >
                   {isCompleted ? <Check className="w-4 h-4 stroke-[3]" /> : <Icon className="w-4 h-4" />}
                 </div>
                 <span
-                  className={`text-xs font-bold tracking-tight ${
-                    isActive ? "text-[#0F6E56]" : isCompleted ? "text-[#0F6E56]" : "text-slate-400"
-                  }`}
+                  className={`text-xs font-bold tracking-tight ${isActive ? "text-[#0F6E56]" : isCompleted ? "text-[#0F6E56]" : "text-slate-400"
+                    }`}
                 >
                   {item.label}
                 </span>
@@ -859,8 +855,8 @@ export default function SetupWizardPage() {
                 <div className="flex items-center gap-3">
                   <ShieldCheck className="w-6 h-6 text-[#0F6E56]" />
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900">System Setup & Store Readiness</h3>
-                    <p className="text-xs text-slate-500">Verify your store configuration and operational readiness</p>
+                    <h3 className="text-sm font-bold text-slate-900">Store Setup Check</h3>
+                    <p className="text-xs text-slate-500">Make sure your store settings and database are working properly</p>
                   </div>
                 </div>
 
@@ -880,9 +876,9 @@ export default function SetupWizardPage() {
                   <div className="p-3.5 rounded-xl bg-[#EAF5F0] border border-emerald-200 text-[#0F6E56] text-xs flex items-center gap-3">
                     <CheckCircle2 className="w-5 h-5 shrink-0" />
                     <div>
-                      <p className="font-bold">System is Ready & Verified!</p>
+                      <p className="font-bold">Everything is Ready!</p>
                       <p className="text-[11px] text-slate-600 mt-0.5">
-                        All store services and storage configurations are operational.
+                        Your store database and settings are connected and ready.
                       </p>
                     </div>
                   </div>
@@ -1137,7 +1133,7 @@ export default function SetupWizardPage() {
                     disabled={resumeSearching}
                     className="px-5 py-2 rounded-xl text-xs font-bold bg-[#0F6E56] hover:bg-[#0b5643] text-white cursor-pointer disabled:opacity-50"
                   >
-                    {resumeSearching ? "Searching..." : "Locate & Resume"}
+                    {resumeSearching ? "Searching..." : "Find & Continue"}
                   </button>
                 </div>
               </form>
