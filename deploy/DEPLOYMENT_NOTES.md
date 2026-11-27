@@ -32,6 +32,7 @@ Pull requests run `check` only.
 | `deploy/docker-compose.yml` | postgres:16 (no published port) + app on `127.0.0.1:3013` |
 | `deploy/deploy.sh` | server-side deploy (forced command) |
 | `deploy/env.production.example` | env template |
+| `deploy/setup-ci-key.sh` | one-time CI SSH key + GitHub secrets |
 | `deploy/apache-medical.billnbite.cloud.conf` | reverse proxy vhost |
 
 `docker-compose.yml`, `deploy.sh` and the vhost are **copied to the server by hand**; the pipeline cannot change them (intentional).
@@ -47,14 +48,8 @@ scp deploy/deploy.sh hostinger-vps:/usr/local/bin/medical-pos-deploy      # chmo
 scp deploy/apache-medical.billnbite.cloud.conf hostinger-vps:/etc/apache2/sites-available/medical.billnbite.cloud.conf
 ssh hostinger-vps 'a2ensite medical.billnbite.cloud && apache2ctl configtest && systemctl reload apache2'
 
-# --- CI key, restricted to the deploy script ---
-ssh-keygen -t ed25519 -N '' -C medical-pos-ci -f ./ci_key
-# append to /root/.ssh/authorized_keys:
-#   command="/usr/local/bin/medical-pos-deploy",restrict ssh-ed25519 AAAA... medical-pos-ci
-gh secret set VPS_SSH_KEY     -R rishaimishra/medical_pos < ci_key
-gh secret set VPS_HOST        -R rishaimishra/medical_pos -b 187.127.135.123
-ssh-keyscan -t ed25519 187.127.135.123 | gh secret set VPS_KNOWN_HOSTS -R rishaimishra/medical_pos   # compare fingerprint with the server first
-rm ci_key ci_key.pub
+# --- CI key, restricted to the deploy script (adds the key + sets the 3 GitHub secrets) ---
+bash deploy/setup-ci-key.sh
 
 # --- pushing workflow files needs the scope ---
 gh auth refresh -h github.com -s workflow
@@ -95,6 +90,15 @@ gunzip -c db-backups/<file>.sql.gz | docker compose exec -T db psql -U medical_p
 - App user `node`: only `storage`, `backups`, `.next/cache` writable
 - Pre-deploy dump written (mode 600); malformed SSH commands rejected
 - Test copy of the script had `flock` removed (not on macOS). Rollback path **not** exercised
+
+## 7b. Production status (2026-11-27)
+- DNS, `/opt/medical-pos` (+ generated `.env`), vhost, Let's Encrypt cert (expires 2027-02-25, auto-renew): done
+- GitHub Actions run 46033050531: `check` ok, `build` ok, `deploy` failed because SSH secrets are not set yet
+- `bece3e7` deployed **manually** on the VPS: `medical-pos-deploy deploy <sha>` (GHCR package is public, pulled without login)
+- Verified: health ok, main pages 200, HTTP->HTTPS, CEO login 200 with `Secure` cookie, port 3013 not public
+- **Pending:** run `deploy/setup-ci-key.sh`, then re-run the failed job
+- CEO login: https://medical.billnbite.cloud/super-admin/login, user `ceo`; password is `SEED_CEO_PASSWORD` in `/opt/medical-pos/.env`
+- The GHCR package stays public even if the repo is made private; change it separately
 
 ## 8. Open risks
 - `next@16.4.3` has published advisories (`npm audit`), fix 16.4.6. `prisma` chain also flagged (breaking fix)
