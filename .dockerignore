@@ -1,0 +1,15 @@
+.git
+.github
+.env*
+node_modules
+.next
+backups
+.backups
+storage
+all text folder
+deploy
+userguide.html
+scripts/test-*
+*.zip
+*.tsbuildinfo
+.DS_Store
