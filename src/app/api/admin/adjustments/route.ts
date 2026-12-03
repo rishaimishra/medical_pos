@@ -4,6 +4,7 @@ import { verifyAdminRequest } from "@/lib/auth";
 import { logAudit, getClientIp } from "@/lib/audit";
 import { canAccessBranch } from "@/lib/rbac";
 import { requireStoreFeature } from "@/lib/entitlements";
+import { parsePackMetadata, decomposeStock, normalizeUnitsPerPack } from "@/lib/packaging";
 
 /**
  * MODULE 1.9: STOCK ADJUSTMENTS & PHYSICAL AUDIT RECONCILIATION
@@ -255,30 +256,42 @@ export async function GET(req: NextRequest) {
       take: limit,
     });
 
-    // 4. Format Output with RBAC Cost Price Redaction
-    const formattedData = adjustments.map((adj) => ({
-      id: adj.id,
-      type: adj.type,
-      quantity: adj.quantity,
-      absoluteQuantity: Math.abs(adj.quantity),
-      oldQty: adj.oldQty,
-      newQty: adj.newQty,
-      difference: adj.newQty - adj.oldQty,
-      reason: adj.reason,
-      createdAt: adj.createdAt.toISOString(),
-      medicine: adj.medicine,
-      branch: adj.branch,
-      user: adj.user,
-      batch: {
-        id: adj.batch.id,
-        batchNo: adj.batch.batchNo,
-        expiryDate: adj.batch.expiryDate.toISOString().split("T")[0],
-        mfgDate: adj.batch.mfgDate ? adj.batch.mfgDate.toISOString().split("T")[0] : null,
-        currentStock: adj.batch.quantity,
-        mrp: Number(adj.batch.mrp),
-        purchasePrice: canViewCostPrice ? Number(adj.batch.purchasePrice) : null,
-      },
-    }));
+    // 4. Format Output with Pack+Loose Breakdown & RBAC Cost Price Redaction
+    const formattedData = adjustments.map((adj) => {
+      const { meta } = parsePackMetadata(adj.medicine?.description);
+      const packUnit = meta.packUnit || "Strip";
+      const looseUnit = meta.looseUnit || "Tablet";
+      const unitsPerPack = normalizeUnitsPerPack(meta.unitsPerPack);
+
+      return {
+        id: adj.id,
+        type: adj.type,
+        quantity: adj.quantity,
+        absoluteQuantity: Math.abs(adj.quantity),
+        oldQty: adj.oldQty,
+        newQty: adj.newQty,
+        difference: adj.newQty - adj.oldQty,
+        reason: adj.reason,
+        createdAt: adj.createdAt.toISOString(),
+        packaging: { packUnit, looseUnit, unitsPerPack },
+        qtyBreakdown: decomposeStock(adj.quantity, unitsPerPack, packUnit, looseUnit),
+        oldStockBreakdown: decomposeStock(adj.oldQty, unitsPerPack, packUnit, looseUnit),
+        newStockBreakdown: decomposeStock(adj.newQty, unitsPerPack, packUnit, looseUnit),
+        medicine: adj.medicine,
+        branch: adj.branch,
+        user: adj.user,
+        batch: {
+          id: adj.batch.id,
+          batchNo: adj.batch.batchNo,
+          expiryDate: adj.batch.expiryDate.toISOString().split("T")[0],
+          mfgDate: adj.batch.mfgDate ? adj.batch.mfgDate.toISOString().split("T")[0] : null,
+          currentStock: adj.batch.quantity,
+          stockBreakdown: decomposeStock(adj.batch.quantity, unitsPerPack, packUnit, looseUnit),
+          mrp: Number(adj.batch.mrp),
+          purchasePrice: canViewCostPrice ? Number(adj.batch.purchasePrice) : null,
+        },
+      };
+    });
 
     return NextResponse.json({
       success: true,

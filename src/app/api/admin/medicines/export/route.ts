@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db-transaction";
 import { verifyAdminRequest } from "@/lib/auth";
-import { parsePackMetadata } from "../route";
 import { requireStoreFeature } from "@/lib/entitlements";
+import {
+  parsePackMetadata,
+  decomposeStock,
+  computeUnitPrices,
+  normalizeUnitsPerPack,
+  getBatchExactPackPrices,
+} from "@/lib/packaging";
 
 export async function GET(req: NextRequest) {
   const auth = await verifyAdminRequest(req, { requiredPermission: "manage_medicines" });
@@ -31,7 +37,14 @@ export async function GET(req: NextRequest) {
             ...(effectiveBranchId ? { branchId: effectiveBranchId } : {}),
             ...(storeId ? { branch: { storeId } } : {}),
           },
-          select: { quantity: true, mrp: true },
+          orderBy: { expiryDate: "asc" },
+          select: {
+            quantity: true,
+            mrp: true,
+            purchasePrice: true,
+            batchNo: true,
+            expiryDate: true,
+          },
         },
       },
       orderBy: { name: "asc" },
@@ -49,12 +62,20 @@ export async function GET(req: NextRequest) {
       "Pack Unit",
       "Loose Unit",
       "Units Per Pack",
-      "Total In-Stock Units",
-      "Max MRP",
+      "Stock Packs",
+      "Loose Stock",
+      "Total Loose Units",
+      "Pack & Loose Stock",
+      "Pack MRP",
+      "Loose Unit MRP",
+      "Pack Cost",
+      "Loose Unit Cost",
+      "Batch No",
+      "Expiry Date",
       "Description",
     ];
 
-    const escapeCsv = (val: any) => {
+    const escapeCsv = (val: string | number | null | undefined) => {
       if (val === null || val === undefined) return '""';
       const str = String(val).replace(/"/g, '""');
       return `"${str}"`;
@@ -62,8 +83,33 @@ export async function GET(req: NextRequest) {
 
     const rows = medicines.map((m) => {
       const { cleanDesc, meta } = parsePackMetadata(m.description);
+      const packUnit = meta.packUnit || "Strip";
+      const looseUnit = meta.looseUnit || "Tablet";
+      const unitsPerPack = normalizeUnitsPerPack(meta.unitsPerPack);
+
       const totalQty = m.batches.reduce((sum, b) => sum + (b.quantity || 0), 0);
-      const maxMrp = m.batches.length > 0 ? Math.max(...m.batches.map((b) => Number(b.mrp))) : "";
+      const stockBreakdown = decomposeStock(totalQty, unitsPerPack, packUnit, looseUnit);
+
+      const activeBatches = m.batches.filter((b) => b.quantity > 0);
+      const pricingPool = activeBatches.length > 0 ? activeBatches : m.batches;
+      const maxLooseMrp =
+        pricingPool.length > 0 ? Math.max(...pricingPool.map((b) => Number(b.mrp))) : null;
+      const primaryBatch = activeBatches[0] || m.batches[0] || null;
+      const looseCost = primaryBatch ? Number(primaryBatch.purchasePrice) : null;
+      const { exactPackMrp, exactPackCost } = getBatchExactPackPrices(
+        meta,
+        primaryBatch?.batchNo
+      );
+      const prices = computeUnitPrices(
+        maxLooseMrp,
+        looseCost,
+        unitsPerPack,
+        exactPackMrp,
+        exactPackCost
+      );
+      const expiryIso = primaryBatch?.expiryDate
+        ? new Date(primaryBatch.expiryDate).toISOString().split("T")[0]
+        : "";
 
       return [
         escapeCsv(m.name),
@@ -71,14 +117,22 @@ export async function GET(req: NextRequest) {
         escapeCsv(m.company),
         escapeCsv(m.category),
         escapeCsv(m.hsnCode || ""),
-        escapeCsv(m.gstPercent),
+        escapeCsv(Number(m.gstPercent)),
         escapeCsv(m.rackLocation || ""),
         escapeCsv(m.scheduleType),
-        escapeCsv(meta.packUnit || "Strip"),
-        escapeCsv(meta.looseUnit || "Tablet"),
-        escapeCsv(meta.unitsPerPack || 10),
+        escapeCsv(packUnit),
+        escapeCsv(looseUnit),
+        escapeCsv(unitsPerPack),
+        escapeCsv(stockBreakdown.packs),
+        escapeCsv(stockBreakdown.looseUnits),
         escapeCsv(totalQty),
-        escapeCsv(maxMrp),
+        escapeCsv(stockBreakdown.formatted),
+        escapeCsv(prices.packMrp ?? ""),
+        escapeCsv(prices.looseMrp ?? ""),
+        escapeCsv(prices.packCost ?? ""),
+        escapeCsv(prices.looseCost ?? ""),
+        escapeCsv(primaryBatch?.batchNo || ""),
+        escapeCsv(expiryIso),
         escapeCsv(cleanDesc),
       ].join(",");
     });
@@ -94,10 +148,13 @@ export async function GET(req: NextRequest) {
         "Content-Disposition": `attachment; filename="medicine_catalog_export_${dateStr}.csv"`,
       },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("GET /api/admin/medicines/export error:", err);
     return NextResponse.json(
-      { success: false, message: err.message || "Failed to export medicine catalog." },
+      {
+        success: false,
+        message: err instanceof Error ? err.message : "Failed to export medicine catalog.",
+      },
       { status: 500 }
     );
   }

@@ -25,6 +25,12 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { useBranchStore } from "@/stores/useBranchStore";
+import {
+  decomposeStock,
+  composeStock,
+  pluralizeUnit,
+  normalizeUnitsPerPack,
+} from "@/lib/packaging";
 
 interface MedicineOption {
   id: number;
@@ -33,6 +39,11 @@ interface MedicineOption {
   company: string;
   category: string;
   rackLocation?: string | null;
+  packaging?: {
+    packUnit: string;
+    looseUnit: string;
+    unitsPerPack: number;
+  };
 }
 
 interface BatchOption {
@@ -42,6 +53,16 @@ interface BatchOption {
   quantity: number;
   mrp: number;
   branchId?: number | null;
+  packaging?: {
+    packUnit: string;
+    looseUnit: string;
+    unitsPerPack: number;
+  };
+  stockBreakdown?: {
+    packs: number;
+    looseUnits: number;
+    formatted: string;
+  };
 }
 
 interface AdjustmentRecord {
@@ -54,6 +75,26 @@ interface AdjustmentRecord {
   difference: number;
   reason: string;
   createdAt: string;
+  packaging?: {
+    packUnit: string;
+    looseUnit: string;
+    unitsPerPack: number;
+  };
+  qtyBreakdown?: {
+    packs: number;
+    looseUnits: number;
+    formatted: string;
+  };
+  oldStockBreakdown?: {
+    packs: number;
+    looseUnits: number;
+    formatted: string;
+  };
+  newStockBreakdown?: {
+    packs: number;
+    looseUnits: number;
+    formatted: string;
+  };
   medicine: {
     id: number;
     name: string;
@@ -151,7 +192,8 @@ function AdjustmentsContent() {
   const [batchesList, setBatchesList] = useState<BatchOption[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState<number | "">("");
   const [adjType, setAdjType] = useState<"add" | "remove" | "transfer">("remove");
-  const [adjQty, setAdjQty] = useState<string>("1");
+  const [adjPacks, setAdjPacks] = useState<string>("0");
+  const [adjLoose, setAdjLoose] = useState<string>("1");
   const [adjReason, setAdjReason] = useState<string>(STANDARDIZED_REASONS[0]);
   const [adjNotes, setAdjNotes] = useState<string>("");
   const [toBranchId, setToBranchId] = useState<number | "">("");
@@ -217,7 +259,7 @@ function AdjustmentsContent() {
   // Load medicines for modal dropdown
   const loadMedicines = async () => {
     try {
-      const res = await fetch("/api/admin/medicines?limit=500");
+      const res = await fetch("/api/admin/medicines?limit=2000");
       const data = await res.json();
       if (data.success && Array.isArray(data.data)) {
         setMedicinesList(data.data);
@@ -255,7 +297,8 @@ function AdjustmentsContent() {
     setSelectedMedicineId("");
     setSelectedBatchId("");
     setAdjType("remove");
-    setAdjQty("1");
+    setAdjPacks("0");
+    setAdjLoose("1");
     setAdjReason(STANDARDIZED_REASONS[0]);
     setAdjNotes("");
     setToBranchId("");
@@ -298,6 +341,18 @@ function AdjustmentsContent() {
     }
   };
 
+  // Packaging helpers for currently selected batch / medicine
+  const selectedMedOption = medicinesList.find((m) => m.id === Number(selectedMedicineId));
+  const selectedBatchInfo = batchesList.find((b) => b.id === Number(selectedBatchId));
+  const activePkg = selectedBatchInfo?.packaging || selectedMedOption?.packaging;
+  const activePackUnit = activePkg?.packUnit || "Strip";
+  const activeLooseUnit = activePkg?.looseUnit || "Tablet";
+  const activePerPack = normalizeUnitsPerPack(activePkg?.unitsPerPack);
+  const currentStock = selectedBatchInfo ? selectedBatchInfo.quantity : 0;
+  const parsedQty = composeStock(adjPacks, adjLoose, activePerPack);
+  const computedNewStock =
+    adjType === "add" ? currentStock + parsedQty : currentStock - parsedQty;
+
   // Handle Submit Adjustment Form
   const handleSubmitAdjustment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -309,15 +364,22 @@ function AdjustmentsContent() {
       return;
     }
 
-    const qtyNumber = parseInt(adjQty, 10);
-    if (isNaN(qtyNumber) || qtyNumber <= 0) {
-      setFormError("Adjustment quantity must be a positive integer greater than 0.");
+    const pNum = adjPacks === "" ? 0 : parseInt(adjPacks, 10);
+    const lNum = adjLoose === "" ? 0 : parseInt(adjLoose, 10);
+    if (isNaN(pNum) || pNum < 0 || isNaN(lNum) || lNum < 0 || parsedQty <= 0) {
+      setFormError("Adjustment quantity (Packs + Loose) must be greater than 0.");
       return;
     }
 
-    if (adjType !== "add" && selectedBatchInfo && qtyNumber > selectedBatchInfo.quantity) {
+    if (adjType !== "add" && selectedBatchInfo && parsedQty > selectedBatchInfo.quantity) {
+      const curStr = decomposeStock(
+        selectedBatchInfo.quantity,
+        activePerPack,
+        activePackUnit,
+        activeLooseUnit
+      ).formatted;
       setFormError(
-        `Cannot reduce stock below 0. Current stock for batch "${selectedBatchInfo.batchNo}" is ${selectedBatchInfo.quantity} units, attempted to adjust ${qtyNumber} units.`
+        `Cannot reduce stock below 0. Current stock for batch "${selectedBatchInfo.batchNo}" is ${curStr} (${selectedBatchInfo.quantity} ${activeLooseUnit}s), attempted to adjust ${parsedQty}.`
       );
       return;
     }
@@ -340,7 +402,7 @@ function AdjustmentsContent() {
         body: JSON.stringify({
           batchId: selectedBatchId,
           type: adjType,
-          quantity: qtyNumber,
+          quantity: parsedQty,
           reason: adjReason,
           notes: adjNotes,
           ...(adjType === "transfer" ? { toBranchId } : {}),
@@ -365,15 +427,6 @@ function AdjustmentsContent() {
       setIsSubmitting(false);
     }
   };
-
-  // Selected batch info helper
-  const selectedBatchInfo = batchesList.find((b) => b.id === Number(selectedBatchId));
-  const currentStock = selectedBatchInfo ? selectedBatchInfo.quantity : 0;
-  const parsedQty = parseInt(adjQty, 10) || 0;
-  const computedNewStock =
-    adjType === "add"
-      ? currentStock + parsedQty
-      : currentStock - parsedQty;
 
   // Handle Export CSV
   const handleExportCSV = () => {
@@ -760,17 +813,34 @@ function AdjustmentsContent() {
                               : "text-foreground"
                           }
                         >
-                          {isPositive ? `+${adj.quantity}` : `${adj.quantity}`}
+                          {adj.qtyBreakdown?.formatted
+                            ? `${isPositive ? "+" : ""}${adj.qtyBreakdown.formatted}`
+                            : isPositive
+                            ? `+${adj.quantity}`
+                            : `${adj.quantity}`}
                         </span>
+                        <div className="text-[10px] font-normal text-muted-foreground">
+                          ({isPositive ? `+${adj.quantity}` : adj.quantity}{" "}
+                          {pluralizeUnit(adj.packaging?.looseUnit || "Tablet", adj.absoluteQuantity)})
+                        </div>
                       </td>
 
                       {/* Trajectory */}
                       <td className="py-3 px-4 whitespace-nowrap text-center">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono bg-muted/50 border border-border text-foreground">
-                          <span className="text-muted-foreground">{adj.oldQty}</span>
-                          <span className="text-muted-foreground/60">→</span>
-                          <span className="font-bold">{adj.newQty}</span>
-                        </span>
+                        <div className="inline-flex flex-col items-center gap-0.5">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono bg-muted/50 border border-border text-foreground">
+                            <span className="text-muted-foreground">
+                              {adj.oldStockBreakdown?.formatted || adj.oldQty}
+                            </span>
+                            <span className="text-muted-foreground/60">→</span>
+                            <span className="font-bold">
+                              {adj.newStockBreakdown?.formatted || adj.newQty}
+                            </span>
+                          </span>
+                          <span className="text-[10px] text-muted-foreground font-mono">
+                            ({adj.oldQty} → {adj.newQty})
+                          </span>
+                        </div>
                       </td>
 
                       {/* Reason */}
@@ -920,7 +990,11 @@ function AdjustmentsContent() {
                   </option>
                   {batchesList.map((b) => (
                     <option key={b.id} value={b.id}>
-                      Batch: {b.batchNo} • Stock: {b.quantity} units • Exp: {b.expiryDate} • MRP: ₹{b.mrp}
+                      Batch: {b.batchNo} • Stock:{" "}
+                      {b.stockBreakdown?.formatted
+                        ? `${b.stockBreakdown.formatted} (${b.quantity})`
+                        : `${b.quantity} units`}{" "}
+                      • Exp: {b.expiryDate} • MRP: ₹{b.mrp}
                     </option>
                   ))}
                 </select>
@@ -1018,45 +1092,95 @@ function AdjustmentsContent() {
                 </select>
               </div>
 
-              {/* Quantity Input & Real-time Live Calculation */}
+              {/* Pack + Loose Adjustment Input & Real-time Live Calculation */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-foreground">
-                    5. Adjustment Quantity (Units) <span className="text-rose-500">*</span>
+                    5. Adjustment Quantity ({activePackUnit} + {activeLooseUnit}){" "}
+                    <span className="text-rose-500">*</span>
                   </label>
                   {selectedBatchInfo && (
                     <span className="text-xs text-muted-foreground font-mono">
-                      Current Stock:{" "}
-                      <strong className="text-foreground">{selectedBatchInfo.quantity} units</strong>
+                      Current:{" "}
+                      <strong className="text-foreground">
+                        {
+                          decomposeStock(
+                            selectedBatchInfo.quantity,
+                            activePerPack,
+                            activePackUnit,
+                            activeLooseUnit
+                          ).formatted
+                        }{" "}
+                        ({selectedBatchInfo.quantity} {pluralizeUnit(activeLooseUnit, selectedBatchInfo.quantity)})
+                      </strong>
                     </span>
                   )}
                 </div>
 
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={adjQty}
-                  onChange={(e) => setAdjQty(e.target.value)}
-                  required
-                  placeholder="e.g. 5"
-                  className="w-full py-2 px-3 text-sm rounded-lg border border-border/80 bg-background font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-muted-foreground mb-1">
+                      Full {pluralizeUnit(activePackUnit, 2)} (1 {activePackUnit} = {activePerPack}{" "}
+                      {pluralizeUnit(activeLooseUnit, activePerPack)})
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={adjPacks}
+                      onChange={(e) => setAdjPacks(e.target.value)}
+                      placeholder="0"
+                      className="w-full py-2 px-3 text-sm rounded-lg border border-border/80 bg-background font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-muted-foreground mb-1">
+                      Extra Loose {pluralizeUnit(activeLooseUnit, 2)}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={adjLoose}
+                      onChange={(e) => setAdjLoose(e.target.value)}
+                      placeholder="e.g. 5"
+                      className="w-full py-2 px-3 text-sm rounded-lg border border-border/80 bg-background font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div className="text-[11px] text-muted-foreground font-mono">
+                  Adjusting:{" "}
+                  <strong className="text-foreground">
+                    {decomposeStock(parsedQty, activePerPack, activePackUnit, activeLooseUnit).formatted}
+                  </strong>{" "}
+                  (= {parsedQty} {pluralizeUnit(activeLooseUnit, parsedQty)})
+                </div>
 
                 {/* Live Stock Calculation Banner */}
                 {selectedBatchInfo && (
                   <div
-                    className={`p-2.5 rounded-lg border text-xs flex items-center justify-between font-mono ${
+                    className={`p-2.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 font-mono ${
                       computedNewStock < 0
                         ? "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400"
                         : "border-border/80 bg-muted/40 text-foreground"
                     }`}
                   >
                     <span>
-                      {currentStock} {adjType === "add" ? "+" : "-"} {parsedQty} =
+                      {currentStock} {adjType === "add" ? "+" : "-"} {parsedQty} ={" "}
+                      <strong>{computedNewStock}</strong>
                     </span>
                     <span className="font-bold">
-                      Resulting Stock: {computedNewStock} units
+                      New Stock:{" "}
+                      {
+                        decomposeStock(
+                          computedNewStock,
+                          activePerPack,
+                          activePackUnit,
+                          activeLooseUnit
+                        ).formatted
+                      }{" "}
+                      ({computedNewStock} {pluralizeUnit(activeLooseUnit, computedNewStock)})
                     </span>
                   </div>
                 )}

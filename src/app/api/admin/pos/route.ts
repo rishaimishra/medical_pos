@@ -6,6 +6,11 @@ import { getTodayMidnightUtc } from "@/lib/config";
 import { logAudit, getClientIp } from "@/lib/audit";
 import { sendCustomerInvoiceReceiptEmail } from "@/lib/emailReceipt";
 import { checkStoreQuota, requireStoreFeature } from "@/lib/entitlements";
+import {
+  parsePackMetadata,
+  getBatchExactPackPrices,
+  computeLineGross,
+} from "@/lib/packaging";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET: POS Bootstrapping Data (Settings, Discounts, Today's Metrics)
@@ -334,7 +339,9 @@ export async function POST(req: NextRequest | Request) {
 
         const gstPercent = Number(batch.medicine.gstPercent || 12);
         const unitMrp = Number(batch.mrp);
-        const lineGross = unitMrp * qty;
+        const { meta: medPackMeta } = parsePackMetadata(batch.medicine.description);
+        const { exactPackMrp } = getBatchExactPackPrices(medPackMeta, batch.batchNo);
+        const lineGross = computeLineGross(qty, unitMrp, medPackMeta.unitsPerPack, exactPackMrp);
 
         // Item-level discount validation & calculation (Module 2.4.2)
         const rawAmt = item.discountAmount ?? item.itemDiscountAmount;

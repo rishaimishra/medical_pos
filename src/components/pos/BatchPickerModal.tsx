@@ -5,6 +5,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Package, Check, AlertTriangle, ShieldCheck, Sparkles, Layers } from "lucide-react";
 import { useBranchStore } from "@/stores/useBranchStore";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { pluralizeUnit } from "@/lib/packaging";
 
 export interface BatchItemData {
   id: number;
@@ -16,6 +17,22 @@ export interface BatchItemData {
   purchasePrice?: number | null;
   daysRemaining: number;
   tier: string;
+  packaging?: {
+    packUnit: string;
+    looseUnit: string;
+    unitsPerPack: number;
+  };
+  stockBreakdown?: {
+    packs: number;
+    looseUnits: number;
+    formatted: string;
+  };
+  pricing?: {
+    packMrp: number | null;
+    looseMrp: number | null;
+    packCost: number | null;
+    looseCost: number | null;
+  };
 }
 
 interface BatchPickerModalProps {
@@ -162,10 +179,20 @@ export function BatchPickerModal({
                         </span>
                       </td>
                       <td className="py-3 px-3 text-right font-bold text-slate-900">
-                        {batch.quantity}
+                        <div>{batch.stockBreakdown?.formatted || batch.quantity}</div>
+                        {batch.stockBreakdown && (
+                          <div className="text-[10px] font-mono text-slate-500">
+                            ({batch.quantity} {pluralizeUnit(batch.packaging?.looseUnit || "Tablet", batch.quantity)})
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-3 text-right font-bold text-slate-900">
-                        ₹{Number(batch.mrp).toFixed(2)}
+                        <div>₹{Number(batch.mrp).toFixed(2)}/{batch.packaging?.looseUnit || "Tab"}</div>
+                        {batch.packaging && batch.packaging.unitsPerPack > 1 && batch.pricing?.packMrp !== null && batch.pricing?.packMrp !== undefined && (
+                          <div className="text-[10px] text-[#1F4E5B] font-semibold">
+                            ₹{Number(batch.pricing.packMrp).toFixed(2)}/{batch.packaging.packUnit}
+                          </div>
+                        )}
                       </td>
                       {canViewCost && (
                         <td className="py-3 px-3 text-right text-slate-500 font-medium">

@@ -47,6 +47,13 @@ import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
 import { playScanSuccessBeep, playScanErrorBeep } from "@/lib/audioBeep";
 import { triggerCashDrawerKick } from "@/lib/cashDrawer";
 import { Modal } from "@/components/ui/Modal";
+import {
+  decomposeStock,
+  pluralizeUnit,
+  normalizeUnitsPerPack,
+  getDefaultPosSelection,
+  computeLineGross,
+} from "@/lib/packaging";
 
 export default function POSBillingPage() {
   const {
@@ -54,6 +61,7 @@ export default function POSBillingPage() {
     addItem,
     removeItem,
     updateQuantity,
+    setSellUnitMode,
     updateBatch,
     clearCart,
     getSubtotal,
@@ -223,6 +231,17 @@ export default function POSBillingPage() {
             );
             return;
           }
+          const perPack = normalizeUnitsPerPack(medicine.packaging?.unitsPerPack);
+          const packUnit = medicine.packaging?.packUnit || "Strip";
+          const looseUnit = medicine.packaging?.looseUnit || "Tablet";
+          const defaultSel = getDefaultPosSelection(perPack, looseUnit, batchCap);
+          if (existing && existing.quantity + defaultSel.quantity > batchCap) {
+            playScanErrorBeep();
+            toast.warning(
+              `Cannot add more ${medicine.name}. Available batch stock (${batchCap} ${looseUnit}s) reached.`
+            );
+            return;
+          }
           addItem({
             medicineId: medicine.id,
             medicineName: medicine.name,
@@ -232,13 +251,24 @@ export default function POSBillingPage() {
             batchId: batch.id,
             batchNo: batch.batchNo,
             expiryDate: batch.expiryDate,
-            quantity: 1,
+            quantity: defaultSel.quantity,
             availableStock: batchCap,
             unitPrice: batch.mrp,
+            packPrice: batch.packMrp ?? medicine.packaging?.packPrice ?? null,
             taxPercent: medicine.gstPercent || 12,
+            isLooseUnit: defaultSel.isLooseUnit,
+            packUnit,
+            looseUnit,
+            unitsPerPack: perPack,
           });
           playScanSuccessBeep();
-          toast.success(`Scanned: ${medicine.name} (Batch: ${batch.batchNo})`);
+          toast.success(
+            `Scanned: ${medicine.name} (${
+              defaultSel.isLooseUnit
+                ? `1 ${looseUnit}`
+                : `1 ${packUnit} = ${defaultSel.quantity} ${looseUnit}`
+            })`
+          );
         } else {
           playScanErrorBeep();
           toast.error(json.error || `Barcode '${barcode}' not found`);
@@ -267,7 +297,7 @@ export default function POSBillingPage() {
   });
 
   // 3. Add Medicine with FEFO Auto-Selected Batch (Module 2.1.5 & 2.2.4)
-  const handleAddMedicine = (med: any) => {
+  const handleAddMedicine = (med: any, mode?: "loose" | "pack") => {
     if (!med.recommendedBatch) {
       toast.warning(
         `No unexpired stock available in ${activeBranch?.name || "current store"} for ${med.name}.`
@@ -276,6 +306,20 @@ export default function POSBillingPage() {
     }
 
     const batch = med.recommendedBatch;
+    const perPack = normalizeUnitsPerPack(med.packaging?.unitsPerPack);
+    const packUnit = med.packaging?.packUnit || "Strip";
+    const looseUnit = med.packaging?.looseUnit || "Tablet";
+    const autoSel = getDefaultPosSelection(perPack, looseUnit, batch.quantity);
+    const wantPack = mode ? mode === "pack" && perPack > 1 : !autoSel.isLooseUnit;
+
+    if (mode === "pack" && perPack > 1 && batch.quantity < perPack) {
+      toast.warning(
+        `Only ${batch.quantity} ${looseUnit}(s) left in Batch ${batch.batchNo} — adding 1 ${looseUnit}.`
+      );
+    }
+
+    const addQty = wantPack && batch.quantity >= perPack ? perPack : 1;
+    const isLooseUnit = !(wantPack && batch.quantity >= perPack);
 
     const cartItem: CartItem = {
       medicineId: med.id,
@@ -286,14 +330,21 @@ export default function POSBillingPage() {
       batchId: batch.id,
       batchNo: batch.batchNo,
       expiryDate: batch.expiryDate,
-      quantity: 1,
+      quantity: addQty,
       availableStock: batch.quantity,
       unitPrice: batch.mrp,
+      packPrice: batch.packMrp ?? med.packaging?.packPrice ?? null,
       taxPercent: med.gstPercent || 12,
+      isLooseUnit,
+      packUnit,
+      looseUnit,
+      unitsPerPack: perPack,
     };
 
     addItem(cartItem);
-    toast.success(`Added ${med.name} (Batch: ${batch.batchNo}) to cart.`);
+    toast.success(
+      `Added ${med.name} (${isLooseUnit ? `1 ${looseUnit}` : `1 ${packUnit} = ${addQty} ${pluralizeUnit(looseUnit, addQty)}`}) to cart.`
+    );
     setSearchQuery("");
     setSearchResults([]);
     searchInputRef.current?.focus();
@@ -302,13 +353,19 @@ export default function POSBillingPage() {
   // 4. Batch Override Selection
   const handleSelectAlternativeBatch = (batch: BatchItemData) => {
     if (!batchPickerTarget) return;
+    const perPack = normalizeUnitsPerPack(batch.packaging?.unitsPerPack);
 
     updateBatch(batchPickerTarget.currentBatchId, {
       batchId: batch.id,
       batchNo: batch.batchNo,
       expiryDate: batch.expiryDate,
       unitPrice: batch.mrp,
+      packPrice: batch.pricing?.packMrp ?? null,
       availableStock: batch.quantity,
+      packUnit: batch.packaging?.packUnit || "Strip",
+      looseUnit: batch.packaging?.looseUnit || "Tablet",
+      unitsPerPack: perPack,
+      ...(batch.quantity < perPack ? { isLooseUnit: true } : {}),
     });
 
     toast.info(`Updated to batch ${batch.batchNo} (₹${batch.mrp.toFixed(2)})`);
@@ -726,16 +783,43 @@ export default function POSBillingPage() {
                           </div>
                         </div>
 
-                        <div className="text-right shrink-0">
-                          <div className="text-sm font-black text-slate-900">
-                            {rec ? `₹${rec.mrp.toFixed(2)}` : "-"}
+                        <div className="text-right shrink-0 space-y-1">
+                          <div>
+                            <div className="text-sm font-black text-slate-900">
+                              {rec
+                                ? `₹${rec.mrp.toFixed(2)}/${med.packaging?.looseUnit || "Tab"}`
+                                : "-"}
+                            </div>
+                            {rec && med.packaging && med.packaging.unitsPerPack > 1 && rec.packMrp && (
+                              <div className="text-[10px] font-bold text-[#1F4E5B]">
+                                ₹{Number(rec.packMrp).toFixed(2)}/{med.packaging.packUnit} ({med.packaging.unitsPerPack})
+                              </div>
+                            )}
                           </div>
-                          <div className="mt-0.5">
+                          <div className="flex items-center justify-end gap-1.5">
                             {hasStock ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                                <Sparkles className="w-3 h-3" />
-                                {med.totalBranchStock} in stock
-                              </span>
+                              <>
+                                {med.packaging &&
+                                  med.packaging.unitsPerPack > 1 &&
+                                  rec &&
+                                  rec.quantity >= med.packaging.unitsPerPack && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleAddMedicine(med, "pack");
+                                      }}
+                                      className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#1F4E5B] text-white hover:bg-[#163a44] cursor-pointer"
+                                      title={`Add 1 ${med.packaging.packUnit} (${med.packaging.unitsPerPack} ${med.packaging.looseUnit}s)`}
+                                    >
+                                      +1 {med.packaging.packUnit}
+                                    </button>
+                                  )}
+                                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                  <Sparkles className="w-3 h-3" />
+                                  {med.stockBreakdown?.formatted || `${med.totalBranchStock} in stock`}
+                                </span>
+                              </>
                             ) : (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
                                 Out of Stock
@@ -825,10 +909,44 @@ export default function POSBillingPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {items.map((item) => {
-                      const lineGross = item.unitPrice * item.quantity;
+                      const perPack = normalizeUnitsPerPack(item.unitsPerPack);
+                      const packUnit = item.packUnit || "Strip";
+                      const looseUnit = item.looseUnit || "Tablet";
+                      const hasMultiPack = perPack > 1;
+                      const isPackMode =
+                        hasMultiPack &&
+                        item.isLooseUnit === false &&
+                        item.quantity >= perPack &&
+                        item.quantity % perPack === 0;
+                      const lineGross = computeLineGross(
+                        item.quantity,
+                        item.unitPrice,
+                        perPack,
+                        item.packPrice
+                      );
                       const lineDiscount = item.discountAmount || 0;
                       const lineNet = Math.max(0, lineGross - lineDiscount);
-                      const isStockMax = item.quantity >= item.availableStock;
+                      const displayQty = isPackMode
+                        ? Math.max(1, Math.floor(item.quantity / perPack))
+                        : item.quantity;
+                      const maxDisplayQty = isPackMode
+                        ? Math.floor(item.availableStock / perPack)
+                        : item.availableStock;
+                      const isStockMax = isPackMode
+                        ? displayQty >= maxDisplayQty
+                        : item.quantity >= item.availableStock;
+                      const displayUnitRate = isPackMode
+                        ? item.packPrice && item.packPrice > 0
+                          ? item.packPrice
+                          : +(item.unitPrice * perPack).toFixed(2)
+                        : item.unitPrice;
+                      const qtyDecomp = decomposeStock(item.quantity, perPack, packUnit, looseUnit);
+                      const stockDecomp = decomposeStock(
+                        item.availableStock,
+                        perPack,
+                        packUnit,
+                        looseUnit
+                      );
 
                       return (
                         <tr key={item.batchId} className="hover:bg-slate-50/70 transition-colors">
@@ -879,53 +997,140 @@ export default function POSBillingPage() {
                             </div>
                           </td>
 
-                          {/* Unit MRP */}
+                          {/* Unit MRP (Pack vs Loose) */}
                           <td className="py-3.5 px-3 text-right font-semibold text-slate-900">
-                            ₹{item.unitPrice.toFixed(2)}
+                            <div>
+                              ₹{displayUnitRate.toFixed(2)}
+                              <span className="text-[10px] font-normal text-slate-500">
+                                /{isPackMode ? packUnit : looseUnit}
+                              </span>
+                            </div>
+                            {isPackMode && (
+                              <div className="text-[10px] text-slate-400 font-normal">
+                                ₹{item.unitPrice.toFixed(2)}/{looseUnit}
+                              </div>
+                            )}
                           </td>
 
-                          {/* Quantity Stepper with Stock Cap (Module 2.1.5) */}
+                          {/* Quantity Stepper with Pack / Loose Toggle & Stock Cap (Module 2.1.5) */}
                           <td className="py-3.5 px-3 text-center">
-                            <div className="inline-flex items-center border border-slate-300 rounded-xl bg-white shadow-2xs">
-                              <button
-                                type="button"
-                                onClick={() => updateQuantity(item.batchId, item.quantity - 1)}
-                                className="px-2 py-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-l-xl transition-colors cursor-pointer"
-                              >
-                                <Minus className="w-3 h-3" />
-                              </button>
-                              <input
-                                type="number"
-                                min={1}
-                                max={item.availableStock}
-                                value={item.quantity}
-                                onFocus={(e) => e.currentTarget.select()}
-                                onChange={(e) => {
-                                  if (e.target.value === "") return;
-                                  const val = parseInt(e.target.value, 10);
-                                  if (!isNaN(val)) updateQuantity(item.batchId, val);
-                                }}
-                                onBlur={(e) => {
-                                  const val = parseInt(e.target.value, 10);
-                                  updateQuantity(item.batchId, isNaN(val) || val < 1 ? 1 : val);
-                                }}
-                                className="w-11 text-center text-xs font-black text-slate-900 focus:outline-none py-1"
-                              />
-                              <button
-                                type="button"
-                                disabled={isStockMax}
-                                onClick={() => updateQuantity(item.batchId, item.quantity + 1)}
-                                className={`px-2 py-1 rounded-r-xl transition-colors ${isStockMax
-                                  ? "text-slate-300 cursor-not-allowed bg-slate-50"
-                                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                            {hasMultiPack && (
+                              <div className="inline-flex items-center gap-0.5 p-0.5 mb-1.5 rounded-lg bg-slate-100 border border-slate-200">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const res = setSellUnitMode(item.batchId, false);
+                                    if (!res.ok && res.reason) {
+                                      toast.warning(res.reason);
+                                    } else if (
+                                      res.ok &&
+                                      res.adjustedFrom !== undefined &&
+                                      res.adjustedTo !== undefined &&
+                                      res.adjustedFrom !== res.adjustedTo
+                                    ) {
+                                      toast.info(
+                                        `Adjusted ${res.adjustedFrom} ${looseUnit}s to ${Math.floor(
+                                          res.adjustedTo / perPack
+                                        )} full ${packUnit} (${res.adjustedTo} ${looseUnit}s).`
+                                      );
+                                    }
+                                  }}
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                                    isPackMode
+                                      ? "bg-[#1F4E5B] text-white shadow-2xs"
+                                      : "text-slate-600 hover:text-slate-900"
                                   }`}
-                                title={isStockMax ? "Batch stock cap reached" : "Add one"}
-                              >
-                                <Plus className="w-3 h-3" />
-                              </button>
+                                  title={`Sell by ${packUnit} (${perPack} ${looseUnit}s)`}
+                                >
+                                  {packUnit} ({perPack})
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSellUnitMode(item.batchId, true)}
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                                    !isPackMode
+                                      ? "bg-[#1F4E5B] text-white shadow-2xs"
+                                      : "text-slate-600 hover:text-slate-900"
+                                  }`}
+                                  title={`Sell loose by ${looseUnit}`}
+                                >
+                                  {looseUnit} (1)
+                                </button>
+                              </div>
+                            )}
+
+                            <div className="flex justify-center">
+                              <div className="inline-flex items-center border border-slate-300 rounded-xl bg-white shadow-2xs">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateQuantity(
+                                      item.batchId,
+                                      isPackMode
+                                        ? Math.max(perPack, (displayQty - 1) * perPack)
+                                        : item.quantity - 1
+                                    )
+                                  }
+                                  className="px-2 py-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-l-xl transition-colors cursor-pointer"
+                                >
+                                  <Minus className="w-3 h-3" />
+                                </button>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={Math.max(1, maxDisplayQty)}
+                                  value={displayQty}
+                                  onFocus={(e) => e.currentTarget.select()}
+                                  onChange={(e) => {
+                                    if (e.target.value === "") return;
+                                    const val = parseInt(e.target.value, 10);
+                                    if (!isNaN(val)) {
+                                      const baseQty = isPackMode
+                                        ? Math.min(val, Math.max(1, maxDisplayQty)) * perPack
+                                        : val;
+                                      updateQuantity(item.batchId, baseQty);
+                                    }
+                                  }}
+                                  onBlur={(e) => {
+                                    const val = parseInt(e.target.value, 10);
+                                    const safeDisplay = isNaN(val) || val < 1 ? 1 : val;
+                                    const baseQty = isPackMode
+                                      ? Math.min(safeDisplay, Math.max(1, maxDisplayQty)) * perPack
+                                      : safeDisplay;
+                                    updateQuantity(item.batchId, baseQty);
+                                  }}
+                                  className="w-11 text-center text-xs font-black text-slate-900 focus:outline-none py-1"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={isStockMax}
+                                  onClick={() =>
+                                    updateQuantity(
+                                      item.batchId,
+                                      isPackMode
+                                        ? (displayQty + 1) * perPack
+                                        : item.quantity + 1
+                                    )
+                                  }
+                                  className={`px-2 py-1 rounded-r-xl transition-colors ${isStockMax
+                                    ? "text-slate-300 cursor-not-allowed bg-slate-50"
+                                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                                    }`}
+                                  title={isStockMax ? "Batch stock cap reached" : "Add one"}
+                                >
+                                  <Plus className="w-3 h-3" />
+                                </button>
+                              </div>
                             </div>
+
+                            {hasMultiPack && (
+                              <div className="text-[10px] font-bold text-[#1F4E5B] mt-1">
+                                {qtyDecomp.formatted} ({item.quantity}{" "}
+                                {pluralizeUnit(looseUnit, item.quantity)})
+                              </div>
+                            )}
                             <div className="text-[9px] text-slate-400 mt-0.5">
-                              Max: {item.availableStock} units
+                              Stock: {stockDecomp.formatted} ({item.availableStock} {looseUnit}s)
                             </div>
                           </td>
 

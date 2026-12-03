@@ -34,6 +34,7 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { useBranchStore } from "@/stores/useBranchStore";
 import { toast } from "@/stores/useToastStore";
 import { confirmAction } from "@/stores/useConfirmStore";
+import { decomposeStock, computeUnitPrices, pluralizeUnit } from "@/lib/packaging";
 
 interface MedicineItem {
   id: number;
@@ -54,6 +55,7 @@ interface MedicineItem {
     unitsPerPack: number;
     minStockLevel: number;
     loosePrice: number | null;
+    packPrice?: number | null;
   };
   rackDetails: {
     rackNo: string;
@@ -62,6 +64,10 @@ interface MedicineItem {
   };
   stockSummary: {
     totalQuantity: number;
+    packs?: number;
+    looseUnits?: number;
+    formattedStock?: string;
+    compactStock?: string;
     batchCount: number;
     activeBatchCount: number;
     nearestExpiry: string | null;
@@ -76,6 +82,7 @@ interface MedicineItem {
     quantity: number;
     expiryDate: string;
     mrp: number;
+    packMrp?: number | null;
     purchasePrice: number;
     branchId: number | null;
     branch?: { id: number; code: string; name: string } | null;
@@ -103,6 +110,19 @@ interface ImportPreviewRow {
   packUnit: string;
   looseUnit: string;
   unitsPerPack: number;
+  stockPacks: number;
+  looseUnits: number;
+  totalStockUnits: number;
+  formattedStock: string;
+  looseMrp: number;
+  packMrp: number;
+  looseCost: number;
+  packCost: number;
+  batchNo?: string;
+  expiryDate?: string;
+  mfgDate?: string;
+  branchCode?: string;
+  existingMedicineId?: number;
   status: "ready" | "duplicate" | "invalid";
   reason?: string;
 }
@@ -219,12 +239,20 @@ export default function MedicinesCatalogPage() {
   const [isDragging, setIsDragging] = useState(false);
   const [importStep, setImportStep] = useState<"upload" | "preview">("upload");
   const [csvRawText, setCsvRawText] = useState("");
+  const [importPriceBasis, setImportPriceBasis] = useState<"pack" | "loose">("pack");
+  const [allowStockUpdateForExisting, setAllowStockUpdateForExisting] = useState(false);
+  const [existingStockMode, setExistingStockMode] = useState<"set" | "add">("set");
   const [importPreviewRows, setImportPreviewRows] = useState<ImportPreviewRow[]>([]);
   const [importSummary, setImportSummary] = useState({
     totalRows: 0,
     readyToImport: 0,
     duplicatesSkipped: 0,
     invalidSkipped: 0,
+    withStockCount: 0,
+    existingWithStockCount: 0,
+    readyImportUnits: 0,
+    existingImportUnits: 0,
+    totalImportUnits: 0,
   });
 
   const initialForm = {
@@ -363,7 +391,7 @@ export default function MedicinesCatalogPage() {
     reader.onload = async (evt) => {
       const text = evt.target?.result as string;
       setCsvRawText(text);
-      await handlePreviewImport(text);
+      await handlePreviewImport(text, importPriceBasis);
     };
     reader.readAsText(file);
   };
@@ -373,7 +401,7 @@ export default function MedicinesCatalogPage() {
     if (file) handleProcessUploadedFile(file);
   };
 
-  const handlePreviewImport = async (text: string) => {
+  const handlePreviewImport = async (text: string, basis: "pack" | "loose" = importPriceBasis) => {
     try {
       setSubmitting(true);
       setErrorMsg(null);
@@ -382,7 +410,7 @@ export default function MedicinesCatalogPage() {
       const res = await fetch("/api/admin/medicines/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "preview", csvContent: text }),
+        body: JSON.stringify({ action: "preview", csvContent: text, priceBasis: basis }),
       });
 
       const json = await res.json();
@@ -391,7 +419,19 @@ export default function MedicinesCatalogPage() {
       }
 
       setImportPreviewRows(json.rows || []);
-      setImportSummary(json.summary || { totalRows: 0, readyToImport: 0, duplicatesSkipped: 0, invalidSkipped: 0 });
+      setImportSummary(
+        json.summary || {
+          totalRows: 0,
+          readyToImport: 0,
+          duplicatesSkipped: 0,
+          invalidSkipped: 0,
+          withStockCount: 0,
+          existingWithStockCount: 0,
+          readyImportUnits: 0,
+          existingImportUnits: 0,
+          totalImportUnits: 0,
+        }
+      );
       setImportStep("preview");
     } catch (err: any) {
       setImportModalError(err.message || "CSV processing failed.");
@@ -406,10 +446,19 @@ export default function MedicinesCatalogPage() {
       setErrorMsg(null);
       setImportModalError(null);
 
+      const targetBranchId =
+        scopeFilter === "active" && activeBranch?.id ? activeBranch.id : undefined;
+
       const res = await fetch("/api/admin/medicines/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "commit", rows: importPreviewRows }),
+        body: JSON.stringify({
+          action: "commit",
+          rows: importPreviewRows,
+          allowStockUpdateForExisting,
+          existingStockMode,
+          branchId: targetBranchId,
+        }),
       });
 
       const json = await res.json();
@@ -420,6 +469,7 @@ export default function MedicinesCatalogPage() {
       setSuccessMsg(json.message);
       setImportModalOpen(false);
       setImportStep("upload");
+      setAllowStockUpdateForExisting(false);
       fetchMedicines();
     } catch (err: any) {
       setImportModalError(err.message || "Import execution failed.");
@@ -806,11 +856,12 @@ export default function MedicinesCatalogPage() {
                       <td className="py-3.5 px-3">
                         <div className="flex flex-col text-[11px]">
                           <span className="font-bold text-slate-800">
-                            1 {m.packaging.packUnit} = {m.packaging.unitsPerPack} {m.packaging.looseUnit}s
+                            1 {m.packaging.packUnit} = {m.packaging.unitsPerPack} {pluralizeUnit(m.packaging.looseUnit, m.packaging.unitsPerPack)}
                           </span>
                           {m.packaging.loosePrice ? (
                             <span className="text-[10px] text-emerald-700 font-mono">
-                              ₹{m.packaging.loosePrice} / {m.packaging.looseUnit}
+                              {m.packaging.packPrice ? `₹${m.packaging.packPrice}/${m.packaging.packUnit} • ` : ""}
+                              ₹{m.packaging.loosePrice}/{m.packaging.looseUnit}
                             </span>
                           ) : (
                             <span className="text-[10px] text-slate-400">MRP on batch entry</span>
@@ -827,29 +878,42 @@ export default function MedicinesCatalogPage() {
                         </span>
                       </td>
 
-                      {/* Stock Summary */}
+                      {/* Stock Summary (Pack + Loose & Total) */}
                       <td className="py-3.5 px-3 text-center">
-                        <div className="flex flex-col items-center">
-                          <span
-                            className={`font-mono font-black text-xs ${m.stockSummary.isOutOfStock
-                              ? "text-rose-600"
-                              : m.stockSummary.isLowStock
-                                ? "text-amber-600"
-                                : "text-emerald-700"
-                              }`}
-                          >
-                            {m.stockSummary.totalQuantity} {m.packaging.looseUnit}s
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedMedForBatches(m)}
-                            className="text-[10px] text-slate-500 hover:text-[#1F4E5B] hover:underline cursor-pointer flex items-center gap-1 mt-0.5"
-                            title="Click to view batches breakdown across branches"
-                          >
-                            <Layers className="w-2.5 h-2.5 text-[#1F4E5B]" />
-                            <span>{m.stockSummary.activeBatchCount} batch(es)</span>
-                          </button>
-                        </div>
+                        {(() => {
+                          const breakdown = decomposeStock(
+                            m.stockSummary.totalQuantity,
+                            m.packaging.unitsPerPack,
+                            m.packaging.packUnit,
+                            m.packaging.looseUnit
+                          );
+                          return (
+                            <div className="flex flex-col items-center">
+                              <span
+                                className={`font-mono font-black text-xs ${m.stockSummary.isOutOfStock
+                                  ? "text-rose-600"
+                                  : m.stockSummary.isLowStock
+                                    ? "text-amber-600"
+                                    : "text-emerald-700"
+                                  }`}
+                              >
+                                {breakdown.formatted}
+                              </span>
+                              <span className="text-[10px] font-mono text-slate-500">
+                                ({m.stockSummary.totalQuantity} {pluralizeUnit(m.packaging.looseUnit, m.stockSummary.totalQuantity)})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedMedForBatches(m)}
+                                className="text-[10px] text-slate-500 hover:text-[#1F4E5B] hover:underline cursor-pointer flex items-center gap-1 mt-0.5"
+                                title="Click to view batches breakdown across branches"
+                              >
+                                <Layers className="w-2.5 h-2.5 text-[#1F4E5B]" />
+                                <span>{m.stockSummary.activeBatchCount} batch(es)</span>
+                              </button>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* Sticky Right Actions */}
@@ -1344,7 +1408,8 @@ export default function MedicinesCatalogPage() {
                       {isDragging ? "Drop your CSV file here..." : "Select or drag & drop your CSV file here"}
                     </h4>
                     <p className="text-xs text-slate-400 mt-1 max-w-md">
-                      File must include column headers: <strong>name, company, category, units_per_pack</strong>. Accepts <strong>.csv, .txt</strong>.
+                      Required: <strong>name, company</strong>. Optional Stock & Pack columns:{" "}
+                      <strong>stock_packs, loose_units, units_per_pack, pack_mrp, pack_cost, batch_no, expiry_date</strong>. Accepts <strong>.csv, .txt</strong>.
                     </p>
                     <label className="mt-4 px-4 py-2 rounded-xl bg-[#1F4E5B] hover:bg-[#163a44] text-white text-xs font-bold cursor-pointer shadow-xs transition-colors">
                       <span>Choose CSV File</span>
@@ -1352,11 +1417,45 @@ export default function MedicinesCatalogPage() {
                     </label>
                   </div>
 
+                  {/* Price Basis & Target Branch Helper */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div>
+                      <div className="font-bold text-slate-800">Generic &ldquo;MRP / Cost&rdquo; Column Rate</div>
+                      <div className="text-[11px] text-slate-500">
+                        Only used when CSV has a generic &ldquo;MRP&rdquo; column (instead of explicit &ldquo;Pack MRP&rdquo; or &ldquo;Loose Unit MRP&rdquo;).
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setImportPriceBasis("pack")}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                          importPriceBasis === "pack"
+                            ? "bg-[#1F4E5B] text-white"
+                            : "text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        Per Pack (Strip/Box)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setImportPriceBasis("loose")}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                          importPriceBasis === "loose"
+                            ? "bg-[#1F4E5B] text-white"
+                            : "text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        Per Loose Unit
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Sample Template Link */}
                   <div className="p-4 rounded-2xl bg-[#EAF2F4]/50 border border-[#1F4E5B]/20 flex items-center justify-between text-xs text-slate-700">
                     <div className="flex items-center gap-2">
                       <HelpCircle className="w-4 h-4 text-[#1F4E5B] shrink-0" />
-                      <span>Need standard column format? Download our sample CSV file:</span>
+                      <span>Need standard column format (includes Pack + Loose stock)? Download sample CSV:</span>
                     </div>
                     <a
                       href="/api/admin/medicines/sample-csv"
@@ -1371,33 +1470,133 @@ export default function MedicinesCatalogPage() {
               ) : (
                 <div className="space-y-4">
                   {/* Summary Bar */}
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-center">
                       <div className="text-lg font-black">{importSummary.readyToImport}</div>
-                      <div className="text-[10px] font-bold uppercase tracking-wide">New Items to Add</div>
+                      <div className="text-[10px] font-bold uppercase tracking-wide">New Medicines</div>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-[#EAF2F4] border border-[#1F4E5B]/20 text-[#1F4E5B] text-center">
+                      <div className="text-lg font-black">
+                        {(importSummary.readyImportUnits ?? importSummary.totalImportUnits) +
+                          (allowStockUpdateForExisting ? importSummary.existingImportUnits || 0 : 0)}
+                      </div>
+                      <div className="text-[10px] font-bold uppercase tracking-wide">Total Loose Units</div>
                     </div>
                     <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-center">
                       <div className="text-lg font-black">{importSummary.duplicatesSkipped}</div>
-                      <div className="text-[10px] font-bold uppercase tracking-wide">Duplicates (Will Skip)</div>
+                      <div className="text-[10px] font-bold uppercase tracking-wide">
+                        Existing ({importSummary.existingWithStockCount} w/ Stock)
+                      </div>
                     </div>
                     <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-center">
                       <div className="text-lg font-black">{importSummary.invalidSkipped}</div>
-                      <div className="text-[10px] font-bold uppercase tracking-wide">Invalid / Blank</div>
+                      <div className="text-[10px] font-bold uppercase tracking-wide">Invalid / Error</div>
+                    </div>
+                  </div>
+
+                  {/* Allow updating/restocking existing catalog items toggle */}
+                  {importSummary.existingWithStockCount > 0 && (
+                    <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-2.5">
+                      <label className="flex items-start gap-3 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={allowStockUpdateForExisting}
+                          onChange={(e) => setAllowStockUpdateForExisting(e.target.checked)}
+                          className="mt-0.5 rounded border-amber-400 text-[#1F4E5B] focus:ring-[#1F4E5B]"
+                        />
+                        <div className="text-xs">
+                          <div className="font-bold text-amber-900">
+                            Update stock for {importSummary.existingWithStockCount} already-existing medicine(s)
+                          </div>
+                          <div className="text-[11px] text-amber-700">
+                            Applies to <strong>{activeBranch ? activeBranch.name : "the default branch"}</strong>. Choose whether CSV numbers should match exact stock or add on top:
+                          </div>
+                        </div>
+                      </label>
+
+                      {allowStockUpdateForExisting && (
+                        <div className="flex flex-wrap items-center gap-2 pl-6">
+                          <button
+                            type="button"
+                            onClick={() => setExistingStockMode("set")}
+                            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                              existingStockMode === "set"
+                                ? "bg-[#1F4E5B] text-white"
+                                : "bg-white border border-amber-300 text-amber-900"
+                            }`}
+                          >
+                            Match Exact CSV Stock (Safe for Re-Import)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setExistingStockMode("add")}
+                            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                              existingStockMode === "add"
+                                ? "bg-[#1F4E5B] text-white"
+                                : "bg-white border border-amber-300 text-amber-900"
+                            }`}
+                          >
+                            + Add on Top of Current Stock
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Re-calculate rate basis if needed */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200">
+                    <span className="text-slate-600">
+                      Target branch:{" "}
+                      <strong className="text-slate-900">
+                        {scopeFilter === "active" && activeBranch
+                          ? `${activeBranch.name} (${activeBranch.code})`
+                          : branches[0]
+                            ? `${branches[0].name} (Default)`
+                            : "Active Outlet"}
+                      </strong>
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-slate-500 font-semibold">Generic MRP Mode:</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImportPriceBasis("pack");
+                          if (csvRawText) handlePreviewImport(csvRawText, "pack");
+                        }}
+                        className={`px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                          importPriceBasis === "pack" ? "bg-[#1F4E5B] text-white" : "bg-white border border-slate-200 text-slate-600"
+                        }`}
+                      >
+                        Pack
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImportPriceBasis("loose");
+                          if (csvRawText) handlePreviewImport(csvRawText, "loose");
+                        }}
+                        className={`px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                          importPriceBasis === "loose" ? "bg-[#1F4E5B] text-white" : "bg-white border border-slate-200 text-slate-600"
+                        }`}
+                      >
+                        Loose
+                      </button>
                     </div>
                   </div>
 
                   {/* Preview Table */}
                   <div className="border border-slate-200 rounded-2xl overflow-hidden">
-                    <div className="max-h-72 overflow-y-auto">
+                    <div className="max-h-72 overflow-y-auto overflow-x-auto">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
                           <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px]">
                             <th className="py-2.5 px-3">#</th>
                             <th className="py-2.5 px-3">Status</th>
-                            <th className="py-2.5 px-3">Medicine Name</th>
-                            <th className="py-2.5 px-3">Company</th>
-                            <th className="py-2.5 px-3">Category</th>
-                            <th className="py-2.5 px-3">Units/Pack</th>
+                            <th className="py-2.5 px-3">Medicine & Company</th>
+                            <th className="py-2.5 px-3">Pack Size</th>
+                            <th className="py-2.5 px-3">Stock (Pack + Loose)</th>
+                            <th className="py-2.5 px-3">Batch / Expiry</th>
+                            <th className="py-2.5 px-3 text-right">MRP (Pack / Loose)</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -1406,6 +1605,7 @@ export default function MedicinesCatalogPage() {
                               <td className="py-2 px-3 text-slate-400 font-mono text-[11px]">{r.rowIdx}</td>
                               <td className="py-2 px-3">
                                 <span
+                                  title={r.reason || ""}
                                   className={`text-[9px] px-2 py-0.5 rounded-full font-black uppercase ${r.status === "ready"
                                     ? "bg-emerald-100 text-emerald-800"
                                     : r.status === "duplicate"
@@ -1415,11 +1615,53 @@ export default function MedicinesCatalogPage() {
                                 >
                                   {r.status}
                                 </span>
+                                {r.reason && (
+                                  <div className="text-[10px] text-slate-500 mt-0.5 max-w-[160px] truncate" title={r.reason}>
+                                    {r.reason}
+                                  </div>
+                                )}
                               </td>
-                              <td className="py-2 px-3 font-bold text-slate-900">{r.name}</td>
-                              <td className="py-2 px-3 text-slate-600">{r.company}</td>
-                              <td className="py-2 px-3 text-slate-600">{r.category}</td>
-                              <td className="py-2 px-3 font-mono text-slate-600">{r.unitsPerPack}</td>
+                              <td className="py-2 px-3">
+                                <div className="font-bold text-slate-900">{r.name}</div>
+                                <div className="text-[10px] text-slate-500">
+                                  {r.company} • {r.category}
+                                </div>
+                              </td>
+                              <td className="py-2 px-3 font-mono text-[11px] text-slate-600">
+                                1 {r.packUnit} = {r.unitsPerPack} {r.looseUnit}
+                              </td>
+                              <td className="py-2 px-3">
+                                {r.totalStockUnits > 0 ? (
+                                  <div>
+                                    <div className="font-bold text-emerald-700">{r.formattedStock}</div>
+                                    <div className="text-[10px] font-mono text-slate-500">
+                                      = {r.totalStockUnits} {r.looseUnit}s
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400 text-[11px]">No stock (catalog only)</span>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 font-mono text-[11px] text-slate-600">
+                                {r.totalStockUnits > 0 ? (
+                                  <div>
+                                    <div>{r.batchNo || "Auto"}</div>
+                                    <div className="text-[10px] text-slate-400">{r.expiryDate || "+18m"}</div>
+                                  </div>
+                                ) : (
+                                  "—"
+                                )}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono text-[11px]">
+                                {r.looseMrp > 0 ? (
+                                  <div>
+                                    <div className="font-bold text-slate-900">₹{r.packMrp}/{r.packUnit}</div>
+                                    <div className="text-[10px] text-slate-500">₹{r.looseMrp}/{r.looseUnit}</div>
+                                  </div>
+                                ) : (
+                                  "—"
+                                )}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -1452,17 +1694,22 @@ export default function MedicinesCatalogPage() {
                 >
                   Cancel
                 </button>
-                {importStep === "preview" && (
-                  <button
-                    type="button"
-                    onClick={handleConfirmImport}
-                    disabled={submitting || importSummary.readyToImport === 0}
-                    className="px-5 py-2 rounded-xl bg-[#1F4E5B] hover:bg-[#163a44] text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-sm disabled:opacity-50"
-                  >
-                    {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>Confirm & Import ({importSummary.readyToImport})</span>
-                  </button>
-                )}
+                {importStep === "preview" && (() => {
+                  const actionableCount =
+                    importSummary.readyToImport +
+                    (allowStockUpdateForExisting ? importSummary.existingWithStockCount : 0);
+                  return (
+                    <button
+                      type="button"
+                      onClick={handleConfirmImport}
+                      disabled={submitting || actionableCount === 0}
+                      className="px-5 py-2 rounded-xl bg-[#1F4E5B] hover:bg-[#163a44] text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                    >
+                      {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Confirm & Import ({actionableCount})</span>
+                    </button>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -1517,6 +1764,18 @@ export default function MedicinesCatalogPage() {
                   const todayTs = new Date().setHours(0, 0, 0, 0);
                   const isExpired = expDate.getTime() < todayTs;
                   const daysToExpiry = Math.ceil((expDate.getTime() - todayTs) / (1000 * 60 * 60 * 24));
+                  const bStock = decomposeStock(
+                    b.quantity,
+                    selectedMedForBatches.packaging.unitsPerPack,
+                    selectedMedForBatches.packaging.packUnit,
+                    selectedMedForBatches.packaging.looseUnit
+                  );
+                  const bPrices = computeUnitPrices(
+                    Number(b.mrp),
+                    null,
+                    selectedMedForBatches.packaging.unitsPerPack,
+                    b.packMrp ?? null
+                  );
 
                   return (
                     <div
@@ -1553,10 +1812,14 @@ export default function MedicinesCatalogPage() {
 
                       <div className="text-right">
                         <div className="font-mono font-extrabold text-[#1F4E5B] text-sm">
-                          {b.quantity} {selectedMedForBatches.packaging.looseUnit}s
+                          {bStock.formatted}
+                        </div>
+                        <div className="text-[10px] font-mono text-slate-500">
+                          ({b.quantity} {pluralizeUnit(selectedMedForBatches.packaging.looseUnit, b.quantity)})
                         </div>
                         <div className="text-[11px] font-mono text-slate-500">
-                          MRP: ₹{Number(b.mrp).toFixed(2)}
+                          {bPrices.packMrp ? `₹${bPrices.packMrp.toFixed(2)}/${selectedMedForBatches.packaging.packUnit} • ` : ""}
+                          ₹{Number(b.mrp).toFixed(2)}/{selectedMedForBatches.packaging.looseUnit}
                         </div>
                       </div>
                     </div>

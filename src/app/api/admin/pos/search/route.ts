@@ -3,7 +3,13 @@ import { prisma } from "@/lib/db-transaction";
 import { verifyAdminRequest } from "@/lib/auth";
 import { canAccessBranch, canAccessPage } from "@/lib/rbac";
 import { getExpiryStatus, getTodayMidnightUtc } from "@/lib/config";
-import { parsePackMetadata } from "@/app/api/admin/medicines/route";
+import {
+  parsePackMetadata,
+  decomposeStock,
+  computeUnitPrices,
+  normalizeUnitsPerPack,
+  getBatchExactPackPrices,
+} from "@/lib/packaging";
 
 export async function GET(req: NextRequest) {
   const auth = await verifyAdminRequest(req);
@@ -88,9 +94,13 @@ export async function GET(req: NextRequest) {
 
     const results = medicines.map((med) => {
       const { meta } = parsePackMetadata(med.description);
+      const packUnit = meta.packUnit || "Strip";
+      const looseUnit = meta.looseUnit || "Tablet";
+      const unitsPerPack = normalizeUnitsPerPack(meta.unitsPerPack);
 
       // Compute total branch stock across all active unexpired batches
       const totalBranchStock = med.batches.reduce((sum, b) => sum + b.quantity, 0);
+      const totalStockBreakdown = decomposeStock(totalBranchStock, unitsPerPack, packUnit, looseUnit);
 
       // Top FEFO batch recommendation (Earliest expiring batch)
       const recommended = med.batches.length > 0 ? med.batches[0] : null;
@@ -98,6 +108,8 @@ export async function GET(req: NextRequest) {
 
       if (recommended) {
         const expStatus = getExpiryStatus(recommended.expiryDate);
+        const { exactPackMrp } = getBatchExactPackPrices(meta, recommended.batchNo);
+        const recPrices = computeUnitPrices(Number(recommended.mrp), null, unitsPerPack, exactPackMrp);
         recommendedBatchInfo = {
           id: recommended.id,
           batchNo: recommended.batchNo,
@@ -105,9 +117,11 @@ export async function GET(req: NextRequest) {
           mfgDate: recommended.mfgDate,
           quantity: recommended.quantity,
           mrp: Number(recommended.mrp),
+          packMrp: recPrices.packMrp,
           purchasePrice: Number(recommended.purchasePrice),
           daysRemaining: expStatus.daysRemaining,
           tier: expStatus.tier,
+          stockBreakdown: decomposeStock(recommended.quantity, unitsPerPack, packUnit, looseUnit),
         };
       }
 
@@ -127,11 +141,21 @@ export async function GET(req: NextRequest) {
         gstPercent: Number(med.gstPercent || 12),
         scheduleType: med.scheduleType,
         rackLocation: rackShelfDisplay,
+        packaging: {
+          packUnit,
+          looseUnit,
+          unitsPerPack,
+          packPrice: recommendedBatchInfo?.packMrp ?? null,
+          loosePrice: recommendedBatchInfo?.mrp ?? null,
+        },
         totalBranchStock,
+        stockBreakdown: totalStockBreakdown,
         availableBatchesCount: med.batches.length,
         recommendedBatch: recommendedBatchInfo,
         batches: med.batches.map((b) => {
           const expStatus = getExpiryStatus(b.expiryDate);
+          const { exactPackMrp } = getBatchExactPackPrices(meta, b.batchNo);
+          const bPrices = computeUnitPrices(Number(b.mrp), null, unitsPerPack, exactPackMrp);
           return {
             id: b.id,
             batchNo: b.batchNo,
@@ -139,9 +163,11 @@ export async function GET(req: NextRequest) {
             mfgDate: b.mfgDate,
             quantity: b.quantity,
             mrp: Number(b.mrp),
+            packMrp: bPrices.packMrp,
             purchasePrice: Number(b.purchasePrice),
             daysRemaining: expStatus.daysRemaining,
             tier: expStatus.tier,
+            stockBreakdown: decomposeStock(b.quantity, unitsPerPack, packUnit, looseUnit),
           };
         }),
       };

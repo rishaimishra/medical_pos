@@ -41,6 +41,7 @@ export async function GET(
                 hsnCode: true,
                 gstPercent: true,
                 rackLocation: true,
+                description: true,
               },
             },
           },

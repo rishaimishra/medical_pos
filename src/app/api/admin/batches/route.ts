@@ -1,9 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db-transaction";
+import { prisma, runInTransaction } from "@/lib/db-transaction";
 import { verifyAdminRequest } from "@/lib/auth";
 import { logAudit, getClientIp } from "@/lib/audit";
 import { getExpiryStatus, getTodayMidnightUtc, ExpiryTier } from "@/lib/config";
 import { canAccessBranch } from "@/lib/rbac";
+import {
+  parsePackMetadata,
+  decomposeStock,
+  composeStock,
+  computeUnitPrices,
+  toLooseUnitPrice,
+  normalizeUnitsPerPack,
+  getBatchExactPackPrices,
+  upsertBatchPackPricesInDescription,
+} from "@/lib/packaging";
 
 /**
  * MODULE 1.8: MULTI-BATCH TRACKING & EXPIRY MANAGEMENT ENGINE
@@ -287,6 +297,19 @@ export async function GET(req: NextRequest) {
     const formattedData = batches.map((b) => {
       const expiryInfo = getExpiryStatus(b.expiryDate);
       const isExpired = expiryInfo.daysRemaining <= 0;
+      const { meta } = parsePackMetadata(b.medicine?.description);
+      const packUnit = meta.packUnit || "Strip";
+      const looseUnit = meta.looseUnit || "Tablet";
+      const unitsPerPack = normalizeUnitsPerPack(meta.unitsPerPack);
+      const stockBreakdown = decomposeStock(b.quantity, unitsPerPack, packUnit, looseUnit);
+      const { exactPackMrp, exactPackCost } = getBatchExactPackPrices(meta, b.batchNo);
+      const pricing = computeUnitPrices(
+        Number(b.mrp),
+        canViewCostPrice ? Number(b.purchasePrice) : null,
+        unitsPerPack,
+        exactPackMrp,
+        canViewCostPrice ? exactPackCost : null
+      );
 
       return {
         id: b.id,
@@ -298,6 +321,13 @@ export async function GET(req: NextRequest) {
         purchasePrice: canViewCostPrice ? Number(b.purchasePrice) : null,
         supplierId: b.supplierId,
         branchId: b.branchId,
+        packaging: {
+          packUnit,
+          looseUnit,
+          unitsPerPack,
+        },
+        stockBreakdown,
+        pricing,
         medicine: b.medicine,
         branch: b.branch,
         supplier: b.supplier,
@@ -363,8 +393,11 @@ export async function POST(req: NextRequest) {
       expiryDate,
       mfgDate,
       quantity,
+      packs,
+      looseUnits,
       purchasePrice,
       mrp,
+      priceBasis,
       supplierId,
       branchId,
     } = body;
@@ -400,15 +433,22 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 2. Truthy/Falsy Numbers Handling (0 is valid!)
-    if (quantity === undefined || quantity === null || quantity === "" || isNaN(Number(quantity))) {
-      return NextResponse.json({ success: false, message: "Valid quantity is required (>= 0)." }, { status: 400 });
+    const usingPackSplit = packs !== undefined || looseUnits !== undefined;
+    if (!usingPackSplit) {
+      if (quantity === undefined || quantity === null || quantity === "" || isNaN(Number(quantity))) {
+        return NextResponse.json({ success: false, message: "Valid quantity is required (>= 0)." }, { status: 400 });
+      }
+      const numQty = Number(quantity);
+      if (numQty < 0 || !Number.isInteger(numQty)) {
+        return NextResponse.json({ success: false, message: "Quantity must be a non-negative integer (>= 0)." }, { status: 400 });
+      }
+    } else {
+      const p = packs !== undefined && packs !== "" ? Number(packs) : 0;
+      const l = looseUnits !== undefined && looseUnits !== "" ? Number(looseUnits) : 0;
+      if (isNaN(p) || p < 0 || isNaN(l) || l < 0) {
+        return NextResponse.json({ success: false, message: "Packs and loose units must be non-negative numbers." }, { status: 400 });
+      }
     }
-    const numQty = Number(quantity);
-    if (numQty < 0 || !Number.isInteger(numQty)) {
-      return NextResponse.json({ success: false, message: "Quantity must be a non-negative integer (>= 0)." }, { status: 400 });
-    }
-    const validQty = numQty;
 
     if (mrp === undefined || mrp === null || mrp === "" || isNaN(Number(mrp))) {
       return NextResponse.json({ success: false, message: "Valid MRP is required (>= 0)." }, { status: 400 });
@@ -417,25 +457,40 @@ export async function POST(req: NextRequest) {
     if (numMrp < 0) {
       return NextResponse.json({ success: false, message: "MRP cannot be negative." }, { status: 400 });
     }
-    const validMrp = parseDecimal(mrp);
 
-    let validPurchasePrice = 0;
+    let rawPurchasePrice = 0;
     if (purchasePrice !== undefined && purchasePrice !== null && purchasePrice !== "") {
       const numPrice = Number(purchasePrice);
       if (isNaN(numPrice) || numPrice < 0) {
         return NextResponse.json({ success: false, message: "Cost price cannot be negative." }, { status: 400 });
       }
-      validPurchasePrice = parseDecimal(purchasePrice);
+      rawPurchasePrice = parseDecimal(purchasePrice);
     }
 
-    // 3. Verify Medicine Exists within Store Tenant
+    // 3. Verify Medicine Exists within Store Tenant & Extract Pack Conversion
     const targetMedicine = await prisma.medicine.findUnique({
       where: { id: parseInt(medicineId, 10) },
-      select: { id: true, name: true, storeId: true },
+      select: { id: true, name: true, storeId: true, description: true },
     });
     if (!targetMedicine || (userStoreId && targetMedicine.storeId !== userStoreId)) {
       return NextResponse.json({ success: false, message: "Medicine not found in catalog." }, { status: 404 });
     }
+
+    const { meta: medMeta } = parsePackMetadata(targetMedicine.description);
+    const unitsPerPack = normalizeUnitsPerPack(medMeta.unitsPerPack);
+    const resolvedBasis: "pack" | "loose" = priceBasis === "pack" ? "pack" : "loose";
+
+    const validQty = usingPackSplit
+      ? composeStock(packs ?? 0, looseUnits ?? 0, unitsPerPack)
+      : Number(quantity);
+    const validMrp =
+      resolvedBasis === "pack"
+        ? toLooseUnitPrice(numMrp, "pack", unitsPerPack)
+        : parseDecimal(numMrp);
+    const validPurchasePrice =
+      resolvedBasis === "pack"
+        ? toLooseUnitPrice(rawPurchasePrice, "pack", unitsPerPack)
+        : rawPurchasePrice;
 
     // 4. Resolve Target Branch & Enforce Multi-Tenant Isolation
     let effectiveBranchId: number;
@@ -511,23 +566,66 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 7. Atomic DB Insertion
-    const newBatch = await prisma.batch.create({
-      data: {
-        medicineId: targetMedicine.id,
-        batchNo: cleanBatchNo,
-        mfgDate: parsedMfg,
-        expiryDate: parsedExpiry,
-        quantity: validQty,
-        purchasePrice: validPurchasePrice,
-        mrp: validMrp,
-        supplierId: effectiveSupplierId,
-        branchId: effectiveBranchId,
-      },
-      include: {
-        medicine: { select: { id: true, name: true, company: true } },
-        branch: { select: { id: true, code: true, name: true } },
-      },
+    // 7. Atomic DB Insertion (+ Opening Stock Adjustment & Exact Pack Rate Persistence)
+    const newBatch = await runInTransaction(async (tx) => {
+      const created = await tx.batch.create({
+        data: {
+          medicineId: targetMedicine.id,
+          batchNo: cleanBatchNo,
+          mfgDate: parsedMfg,
+          expiryDate: parsedExpiry,
+          quantity: validQty,
+          purchasePrice: validPurchasePrice,
+          mrp: validMrp,
+          supplierId: effectiveSupplierId,
+          branchId: effectiveBranchId,
+        },
+        include: {
+          medicine: { select: { id: true, name: true, company: true } },
+          branch: { select: { id: true, code: true, name: true } },
+        },
+      });
+
+      if (validQty > 0) {
+        const openingBreakdown = decomposeStock(
+          validQty,
+          unitsPerPack,
+          medMeta.packUnit || "Strip",
+          medMeta.looseUnit || "Tablet"
+        );
+        await tx.stockAdjustment.create({
+          data: {
+            batchId: created.id,
+            medicineId: targetMedicine.id,
+            branchId: effectiveBranchId,
+            type: "add",
+            quantity: validQty,
+            reason: `Initial Batch Opening Stock (${openingBreakdown.formatted})`,
+            oldQty: 0,
+            newQty: validQty,
+            userId: auth.session!.userId,
+          },
+        });
+      }
+
+      if (resolvedBasis === "pack") {
+        const nextDesc = upsertBatchPackPricesInDescription(
+          targetMedicine.description,
+          cleanBatchNo,
+          numMrp > 0 ? numMrp : null,
+          purchasePrice !== undefined && purchasePrice !== null && purchasePrice !== ""
+            ? rawPurchasePrice
+            : undefined
+        );
+        if (nextDesc !== targetMedicine.description) {
+          await tx.medicine.update({
+            where: { id: targetMedicine.id },
+            data: { description: nextDesc },
+          });
+        }
+      }
+
+      return created;
     });
 
     // 8. Audit Logging
@@ -588,7 +686,20 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { id, batchNo, expiryDate, mfgDate, quantity, purchasePrice, mrp, supplierId, branchId } = body;
+    const {
+      id,
+      batchNo,
+      expiryDate,
+      mfgDate,
+      quantity,
+      packs,
+      looseUnits,
+      purchasePrice,
+      mrp,
+      priceBasis,
+      supplierId,
+      branchId,
+    } = body;
 
     const batchId = parseInt(id, 10);
     if (!batchId || isNaN(batchId)) {
@@ -600,7 +711,7 @@ export async function PUT(req: NextRequest) {
       where: { id: batchId },
       include: {
         branch: { select: { id: true, storeId: true } },
-        medicine: { select: { id: true, name: true } },
+        medicine: { select: { id: true, name: true, description: true } },
       },
     });
 
@@ -658,9 +769,23 @@ export async function PUT(req: NextRequest) {
     const canViewCostPrice =
       auth.session.role === "admin" || (auth.session.permissions || []).includes("view_cost_price");
 
-    // Falsy-zero preservation for quantity, purchasePrice, and MRP with boundary checks
+    const { meta: existingMeta } = parsePackMetadata(existing.medicine?.description);
+    const unitsPerPack = normalizeUnitsPerPack(existingMeta.unitsPerPack);
+    const resolvedBasis: "pack" | "loose" = priceBasis === "pack" ? "pack" : "loose";
+
+    // Falsy-zero preservation for quantity / packs + looseUnits, purchasePrice, and MRP
     let finalQty = existing.quantity;
-    if (quantity !== undefined && quantity !== null && quantity !== "") {
+    if (packs !== undefined || looseUnits !== undefined) {
+      const p = packs !== undefined && packs !== "" ? Number(packs) : 0;
+      const l = looseUnits !== undefined && looseUnits !== "" ? Number(looseUnits) : 0;
+      if (isNaN(p) || p < 0 || isNaN(l) || l < 0) {
+        return NextResponse.json(
+          { success: false, message: "Packs and loose units must be valid non-negative numbers." },
+          { status: 400 }
+        );
+      }
+      finalQty = composeStock(p, l, unitsPerPack);
+    } else if (quantity !== undefined && quantity !== null && quantity !== "") {
       const q = Number(quantity);
       if (isNaN(q) || q < 0 || !Number.isInteger(q)) {
         return NextResponse.json(
@@ -680,7 +805,8 @@ export async function PUT(req: NextRequest) {
           { status: 400 }
         );
       }
-      finalMrp = parseDecimal(m);
+      finalMrp =
+        resolvedBasis === "pack" ? toLooseUnitPrice(m, "pack", unitsPerPack) : parseDecimal(m);
     }
 
     let finalPurchasePrice = Number(existing.purchasePrice);
@@ -696,7 +822,8 @@ export async function PUT(req: NextRequest) {
             { status: 400 }
           );
         }
-        finalPurchasePrice = parseDecimal(p);
+        finalPurchasePrice =
+          resolvedBasis === "pack" ? toLooseUnitPrice(p, "pack", unitsPerPack) : parseDecimal(p);
       }
     }
 
@@ -764,23 +891,74 @@ export async function PUT(req: NextRequest) {
       }
     }
 
-    // 3. Execute DB Update
-    const updated = await prisma.batch.update({
-      where: { id: batchId },
-      data: {
-        batchNo: cleanBatchNo,
-        mfgDate: parsedMfg,
-        expiryDate: parsedExpiry,
-        quantity: finalQty,
-        purchasePrice: finalPurchasePrice,
-        mrp: finalMrp,
-        supplierId: validatedSupplierId,
-        branchId: targetBranchId,
-      },
-      include: {
-        medicine: { select: { id: true, name: true, company: true } },
-        branch: { select: { id: true, code: true, name: true } },
-      },
+    // 3. Execute Atomic DB Update (+ Stock Adjustment & Exact Pack Rate Persistence)
+    const updated = await runInTransaction(async (tx) => {
+      const upd = await tx.batch.update({
+        where: { id: batchId },
+        data: {
+          batchNo: cleanBatchNo,
+          mfgDate: parsedMfg,
+          expiryDate: parsedExpiry,
+          quantity: finalQty,
+          purchasePrice: finalPurchasePrice,
+          mrp: finalMrp,
+          supplierId: validatedSupplierId,
+          branchId: targetBranchId,
+        },
+        include: {
+          medicine: { select: { id: true, name: true, company: true } },
+          branch: { select: { id: true, code: true, name: true } },
+        },
+      });
+
+      if (finalQty !== existing.quantity) {
+        const qtyDiff = finalQty - existing.quantity;
+        await tx.stockAdjustment.create({
+          data: {
+            batchId: upd.id,
+            medicineId: upd.medicineId,
+            branchId: upd.branchId,
+            type: qtyDiff > 0 ? "add" : "remove",
+            quantity: qtyDiff,
+            reason: `Batch Details Edit: Stock modified from ${existing.quantity} to ${finalQty} units`,
+            oldQty: existing.quantity,
+            newQty: finalQty,
+            userId: auth.session!.userId,
+          },
+        });
+      }
+
+      if (mrp !== undefined || (canViewCostPrice && purchasePrice !== undefined)) {
+        const enteredMrp = mrp !== undefined && mrp !== null && mrp !== "" ? Number(mrp) : null;
+        const enteredCost =
+          canViewCostPrice && purchasePrice !== undefined && purchasePrice !== null && purchasePrice !== ""
+            ? Number(purchasePrice)
+            : undefined;
+
+        const nextDesc =
+          resolvedBasis === "pack"
+            ? upsertBatchPackPricesInDescription(
+                existing.medicine?.description,
+                cleanBatchNo,
+                enteredMrp !== null && enteredMrp > 0 ? enteredMrp : null,
+                enteredCost
+              )
+            : upsertBatchPackPricesInDescription(
+                existing.medicine?.description,
+                cleanBatchNo,
+                null,
+                enteredCost !== undefined ? null : undefined
+              );
+
+        if (nextDesc !== existing.medicine?.description) {
+          await tx.medicine.update({
+            where: { id: existing.medicineId },
+            data: { description: nextDesc },
+          });
+        }
+      }
+
+      return upd;
     });
 
     // 4. Audit Logging
@@ -802,24 +980,6 @@ export async function PUT(req: NextRequest) {
         newPurchasePrice: finalPurchasePrice,
       },
     });
-
-    // 5. Stock Adjustment Audit Trail (if quantity was modified)
-    if (finalQty !== existing.quantity) {
-      const qtyDiff = finalQty - existing.quantity;
-      await prisma.stockAdjustment.create({
-        data: {
-          batchId: updated.id,
-          medicineId: updated.medicineId,
-          branchId: updated.branchId,
-          type: qtyDiff > 0 ? "add" : "remove",
-          quantity: qtyDiff,
-          reason: `Batch Details Edit: Stock modified from ${existing.quantity} to ${finalQty} units`,
-          oldQty: existing.quantity,
-          newQty: finalQty,
-          userId: auth.session.userId,
-        },
-      });
-    }
 
     const expiryInfo = getExpiryStatus(updated.expiryDate);
 
@@ -894,8 +1054,18 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    // Strict Safety Guard: Block deletion if batch is part of historical sales or adjustments
-    if (batch._count.saleItems > 0 || batch._count.returnItems > 0 || batch._count.stockAdjustments > 0) {
+    // Count non-initial adjustments (allow deleting untouched accidental batch that only has Initial Batch Opening Stock)
+    const nonInitialAdjCount =
+      batch._count.stockAdjustments > 0
+        ? await prisma.stockAdjustment.count({
+            where: {
+              batchId,
+              NOT: { reason: { startsWith: "Initial Batch Opening Stock" } },
+            },
+          })
+        : 0;
+
+    if (batch._count.saleItems > 0 || batch._count.returnItems > 0 || nonInitialAdjCount > 0) {
       return NextResponse.json(
         {
           success: false,
@@ -905,8 +1075,11 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    await prisma.batch.delete({
-      where: { id: batchId },
+    await runInTransaction(async (tx) => {
+      if (batch._count.stockAdjustments > 0) {
+        await tx.stockAdjustment.deleteMany({ where: { batchId } });
+      }
+      await tx.batch.delete({ where: { id: batchId } });
     });
 
     await logAudit({

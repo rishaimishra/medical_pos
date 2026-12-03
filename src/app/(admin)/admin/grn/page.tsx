@@ -19,6 +19,7 @@ import {
   Plus,
 } from "lucide-react";
 import { useBranchStore } from "@/stores/useBranchStore";
+import { parsePackMetadata, decomposeStock, computeUnitPrices, pluralizeUnit, normalizeUnitsPerPack } from "@/lib/packaging";
 
 interface GRNLineState {
   poItemId: number;
@@ -26,6 +27,9 @@ interface GRNLineState {
   medicineName: string;
   company: string;
   category: string;
+  packUnit: string;
+  looseUnit: string;
+  unitsPerPack: number;
   orderedQty: number;
   previouslyReceived: number;
   remainingQty: number;
@@ -102,6 +106,7 @@ function GRNDeskContent() {
             const remaining = Math.max(0, it.quantity - it.receivedQty);
             const datePrefix = new Date().toISOString().slice(2, 10).replace(/-/g, "");
             const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+            const { meta } = parsePackMetadata(it.medicine?.description);
 
             return {
               poItemId: it.id,
@@ -109,6 +114,9 @@ function GRNDeskContent() {
               medicineName: it.medicine.name,
               company: it.medicine.company,
               category: it.medicine.category,
+              packUnit: meta.packUnit || "Strip",
+              looseUnit: meta.looseUnit || "Tablet",
+              unitsPerPack: normalizeUnitsPerPack(meta.unitsPerPack),
               orderedQty: it.quantity,
               previouslyReceived: it.receivedQty,
               remainingQty: remaining,
@@ -539,13 +547,23 @@ function GRNDeskContent() {
                           }}
                           className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-right font-bold focus:outline-none text-[11px]"
                         />
+                        {l.unitsPerPack > 1 && l.mrp > 0 && (
+                          <div className="text-[10px] text-slate-500 font-mono text-right mt-0.5">
+                            ₹{computeUnitPrices(l.mrp, null, l.unitsPerPack).packMrp}/{l.packUnit}
+                          </div>
+                        )}
                       </td>
 
                       {/* Net Total Units Added */}
                       <td className="py-3 px-3 text-center">
-                        <span className="font-extrabold text-[#0F6E56] text-xs">
-                          +{l.receivedQty + l.bonusQty}
+                        <span className="font-extrabold text-[#0F6E56] text-xs block">
+                          +{l.receivedQty + l.bonusQty} {pluralizeUnit(l.looseUnit, l.receivedQty + l.bonusQty)}
                         </span>
+                        {l.unitsPerPack > 1 && (
+                          <span className="text-[10px] font-mono text-slate-500">
+                            {decomposeStock(l.receivedQty + l.bonusQty, l.unitsPerPack, l.packUnit, l.looseUnit).formatted}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}

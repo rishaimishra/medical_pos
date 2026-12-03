@@ -26,6 +26,13 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useBranchStore } from "@/stores/useBranchStore";
+import {
+  decomposeStock,
+  composeStock,
+  computeUnitPrices,
+  pluralizeUnit,
+  normalizeUnitsPerPack,
+} from "@/lib/packaging";
 
 interface MedicineOption {
   id: number;
@@ -33,6 +40,11 @@ interface MedicineOption {
   genericName?: string | null;
   company: string;
   category: string;
+  packaging?: {
+    packUnit: string;
+    looseUnit: string;
+    unitsPerPack: number;
+  };
 }
 
 interface BatchRecord {
@@ -50,6 +62,22 @@ interface BatchRecord {
   expiryLabel: string;
   isExpired: boolean;
   locked: boolean;
+  packaging?: {
+    packUnit: string;
+    looseUnit: string;
+    unitsPerPack: number;
+  };
+  stockBreakdown?: {
+    packs: number;
+    looseUnits: number;
+    formatted: string;
+  };
+  pricing?: {
+    packMrp: number | null;
+    looseMrp: number | null;
+    packCost: number | null;
+    looseCost: number | null;
+  };
   medicine: {
     id: number;
     name: string;
@@ -133,7 +161,9 @@ export default function BatchesAndExpiryPage() {
     batchNo: "",
     mfgDate: "",
     expiryDate: "",
-    quantity: "10",
+    packs: "1",
+    looseUnits: "0",
+    priceBasis: "loose" as "loose" | "pack",
     purchasePrice: "0",
     mrp: "0",
     branchId: "",
@@ -143,7 +173,7 @@ export default function BatchesAndExpiryPage() {
   const fetchAuxiliaryData = useCallback(async () => {
     try {
       const [medRes, branchRes] = await Promise.all([
-        fetch("/api/admin/medicines?limit=100"),
+        fetch("/api/admin/medicines?limit=2000"),
         fetch("/api/admin/branches"),
       ]);
       const medJson = await medRes.json();
@@ -151,12 +181,13 @@ export default function BatchesAndExpiryPage() {
 
       if (medJson.success && medJson.data) {
         setMedicinesList(
-          medJson.data.map((m: any) => ({
+          medJson.data.map((m: MedicineOption) => ({
             id: m.id,
             name: m.name,
             genericName: m.genericName,
             company: m.company,
             category: m.category,
+            packaging: m.packaging,
           }))
         );
       }
@@ -229,7 +260,9 @@ export default function BatchesAndExpiryPage() {
       batchNo: "",
       mfgDate: "",
       expiryDate: "",
-      quantity: "10",
+      packs: "1",
+      looseUnits: "0",
+      priceBasis: "pack",
       purchasePrice: "0",
       mrp: "0",
       branchId: selectedBranch !== "all" ? selectedBranch : branchesList[0]?.id ? branchesList[0].id.toString() : "",
@@ -239,6 +272,13 @@ export default function BatchesAndExpiryPage() {
 
   // Open Edit Modal
   const handleOpenEditModal = (batch: BatchRecord) => {
+    const perPack = normalizeUnitsPerPack(batch.packaging?.unitsPerPack);
+    const breakdown = decomposeStock(
+      batch.quantity,
+      perPack,
+      batch.packaging?.packUnit || "Strip",
+      batch.packaging?.looseUnit || "Tablet"
+    );
     setEditingBatch(batch);
     setFormError(null);
     setFormData({
@@ -246,7 +286,9 @@ export default function BatchesAndExpiryPage() {
       batchNo: batch.batchNo,
       mfgDate: batch.mfgDate ? batch.mfgDate.split("T")[0] : "",
       expiryDate: batch.expiryDate ? batch.expiryDate.split("T")[0] : "",
-      quantity: batch.quantity.toString(),
+      packs: breakdown.packs.toString(),
+      looseUnits: breakdown.looseUnits.toString(),
+      priceBasis: "loose",
       purchasePrice:
         batch.purchasePrice !== null && batch.purchasePrice !== undefined
           ? batch.purchasePrice.toString()
@@ -262,9 +304,10 @@ export default function BatchesAndExpiryPage() {
     e.preventDefault();
     setFormError(null);
 
-    const qtyNum = parseInt(formData.quantity, 10);
-    if (isNaN(qtyNum) || qtyNum < 0) {
-      setFormError("Quantity must be a valid non-negative integer (>= 0).");
+    const packsNum = formData.packs === "" ? 0 : parseInt(formData.packs, 10);
+    const looseNum = formData.looseUnits === "" ? 0 : parseInt(formData.looseUnits, 10);
+    if (isNaN(packsNum) || packsNum < 0 || isNaN(looseNum) || looseNum < 0) {
+      setFormError("Packs and extra loose units must be valid non-negative integers (>= 0).");
       return;
     }
 
@@ -288,13 +331,15 @@ export default function BatchesAndExpiryPage() {
     try {
       const endpoint = "/api/admin/batches";
       const method = editingBatch ? "PUT" : "POST";
-      const payload: any = {
+      const payload: Record<string, unknown> = {
         medicineId: parseInt(formData.medicineId, 10),
         batchNo: formData.batchNo.trim(),
         mfgDate: formData.mfgDate || null,
         expiryDate: formData.expiryDate,
-        quantity: qtyNum,
+        packs: packsNum,
+        looseUnits: looseNum,
         mrp: mrpNum,
+        priceBasis: formData.priceBasis,
         branchId: formData.branchId ? parseInt(formData.branchId, 10) : null,
       };
 
@@ -722,17 +767,32 @@ export default function BatchesAndExpiryPage() {
 
                     {/* Quantity */}
                     <td className="py-3.5 px-4 text-center">
-                      <span
-                        className={`inline-block px-2.5 py-1 rounded-xl font-extrabold text-xs ${
-                          batch.quantity === 0
-                            ? "bg-slate-100 text-slate-500 line-through"
-                            : batch.quantity <= 10
-                            ? "bg-amber-100 text-amber-800 border border-amber-200"
-                            : "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                        }`}
-                      >
-                        {batch.quantity} units
-                      </span>
+                      {(() => {
+                        const packUnit = batch.packaging?.packUnit || "Strip";
+                        const looseUnit = batch.packaging?.looseUnit || "Tablet";
+                        const unitsPerPack = normalizeUnitsPerPack(batch.packaging?.unitsPerPack);
+                        const breakdown =
+                          batch.stockBreakdown ||
+                          decomposeStock(batch.quantity, unitsPerPack, packUnit, looseUnit);
+                        return (
+                          <div className="flex flex-col items-center gap-0.5">
+                            <span
+                              className={`inline-block px-2.5 py-1 rounded-xl font-extrabold text-xs ${
+                                batch.quantity === 0
+                                  ? "bg-slate-100 text-slate-500 line-through"
+                                  : batch.quantity <= 10
+                                  ? "bg-amber-100 text-amber-800 border border-amber-200"
+                                  : "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                              }`}
+                            >
+                              {breakdown.formatted}
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-500">
+                              ({batch.quantity} {pluralizeUnit(looseUnit, batch.quantity)})
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     {/* Expiry Date */}
@@ -753,12 +813,31 @@ export default function BatchesAndExpiryPage() {
 
                     {/* Pricing */}
                     <td className="py-3.5 px-4 text-right">
-                      <div className="font-bold text-slate-900">₹{batch.mrp.toFixed(2)}</div>
-                      {canViewCostPrice && batch.purchasePrice !== null && (
-                        <div className="text-[11px] text-slate-500 font-medium">
-                          Cost: ₹{Number(batch.purchasePrice).toFixed(2)}
-                        </div>
-                      )}
+                      {(() => {
+                        const packUnit = batch.packaging?.packUnit || "Strip";
+                        const looseUnit = batch.packaging?.looseUnit || "Tablet";
+                        const unitsPerPack = normalizeUnitsPerPack(batch.packaging?.unitsPerPack);
+                        const prices =
+                          batch.pricing ||
+                          computeUnitPrices(batch.mrp, batch.purchasePrice, unitsPerPack);
+                        return (
+                          <div>
+                            <div className="font-bold text-slate-900">
+                              ₹{batch.mrp.toFixed(2)}/{looseUnit}
+                            </div>
+                            {unitsPerPack > 1 && prices.packMrp !== null && (
+                              <div className="text-[10px] font-semibold text-[#0F6E56]">
+                                ₹{prices.packMrp.toFixed(2)}/{packUnit}
+                              </div>
+                            )}
+                            {canViewCostPrice && batch.purchasePrice !== null && (
+                              <div className="text-[11px] text-slate-500 font-medium">
+                                Cost: ₹{Number(batch.purchasePrice).toFixed(2)}/{looseUnit}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     {/* Actions */}
@@ -871,6 +950,13 @@ export default function BatchesAndExpiryPage() {
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#0F6E56] disabled:bg-slate-100"
                 >
                   <option value="">Select Medicine...</option>
+                  {editingBatch &&
+                    !medicinesList.some((m) => m.id === editingBatch.medicine.id) && (
+                      <option value={editingBatch.medicine.id.toString()}>
+                        {editingBatch.medicine.name} ({editingBatch.medicine.company}) -{" "}
+                        {editingBatch.medicine.category}
+                      </option>
+                    )}
                   {medicinesList.map((m) => (
                     <option key={m.id} value={m.id.toString()}>
                       {m.name} ({m.company}) - {m.category}
@@ -943,69 +1029,191 @@ export default function BatchesAndExpiryPage() {
                 </div>
               </div>
 
-              {/* Quantity, Purchase Cost & MRP (Accepts 0 cleanly and avoids fallback jumps) */}
-              <div className={`grid ${canViewCostPrice ? "grid-cols-3" : "grid-cols-2"} gap-3`}>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Quantity <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
-                    required
-                    value={formData.quantity}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        quantity: e.target.value,
-                      })
-                    }
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#0F6E56]"
-                  />
-                </div>
+              {/* Pack + Loose Stock & Pricing Section */}
+              {(() => {
+                const selectedMedObj = medicinesList.find(
+                  (m) => m.id.toString() === formData.medicineId
+                );
+                const pkg = editingBatch?.packaging || selectedMedObj?.packaging;
+                const packUnit = pkg?.packUnit || "Strip";
+                const looseUnit = pkg?.looseUnit || "Tablet";
+                const perPack = normalizeUnitsPerPack(pkg?.unitsPerPack);
+                const computedUnits = composeStock(formData.packs, formData.looseUnits, perPack);
+                const computedSummary = decomposeStock(computedUnits, perPack, packUnit, looseUnit);
+                const rawMrp = parseFloat(formData.mrp) || 0;
+                const eqLooseMrp =
+                  formData.priceBasis === "pack" ? +(rawMrp / perPack).toFixed(2) : +rawMrp.toFixed(2);
+                const eqPackMrp =
+                  formData.priceBasis === "pack" ? +rawMrp.toFixed(2) : +(eqLooseMrp * perPack).toFixed(2);
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    MRP (₹) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min={0}
-                    required
-                    value={formData.mrp}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        mrp: e.target.value,
-                      })
-                    }
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#0F6E56]"
-                  />
-                </div>
+                return (
+                  <div className="space-y-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-slate-800">
+                        Stock Count ({packUnit} + {looseUnit})
+                      </span>
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#EAF2F4] text-[#1F4E5B] font-bold">
+                        1 {packUnit} = {perPack} {pluralizeUnit(looseUnit, perPack)}
+                      </span>
+                    </div>
 
-                {canViewCostPrice && (
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Cost Price (₹)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min={0}
-                      value={formData.purchasePrice}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          purchasePrice: e.target.value,
-                        })
-                      }
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#0F6E56]"
-                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Full {pluralizeUnit(packUnit, 2)} <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          required
+                          value={formData.packs}
+                          onChange={(e) => setFormData({ ...formData, packs: e.target.value })}
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:border-[#0F6E56]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Extra Loose {pluralizeUnit(looseUnit, 2)}
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={formData.looseUnits}
+                          onChange={(e) => setFormData({ ...formData, looseUnits: e.target.value })}
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:border-[#0F6E56]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                      <span>Total In-Stock Count:</span>
+                      <span className="font-mono">
+                        {computedSummary.formatted} = {computedUnits} {pluralizeUnit(looseUnit, computedUnits)}
+                      </span>
+                    </div>
+
+                    <div className="pt-1 border-t border-slate-200">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span className="text-[11px] font-bold text-slate-700">Price Entered Per:</span>
+                        <div className="flex items-center gap-1 bg-white p-0.5 rounded-xl border border-slate-200">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (formData.priceBasis === "pack") return;
+                              const curMrp = parseFloat(formData.mrp);
+                              const curCost = parseFloat(formData.purchasePrice);
+                              const nextMrp =
+                                !isNaN(curMrp) && curMrp > 0
+                                  ? editingBatch &&
+                                    editingBatch.pricing?.packMrp &&
+                                    Math.abs(curMrp - editingBatch.mrp) < 0.001
+                                    ? editingBatch.pricing.packMrp.toString()
+                                    : (+(curMrp * perPack).toFixed(2)).toString()
+                                  : formData.mrp;
+                              const nextCost =
+                                !isNaN(curCost) && curCost > 0
+                                  ? editingBatch &&
+                                    editingBatch.pricing?.packCost &&
+                                    editingBatch.purchasePrice !== null &&
+                                    editingBatch.purchasePrice !== undefined &&
+                                    Math.abs(curCost - editingBatch.purchasePrice) < 0.001
+                                    ? editingBatch.pricing.packCost.toString()
+                                    : (+(curCost * perPack).toFixed(2)).toString()
+                                  : formData.purchasePrice;
+                              setFormData({
+                                ...formData,
+                                priceBasis: "pack",
+                                mrp: nextMrp,
+                                purchasePrice: nextCost,
+                              });
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                              formData.priceBasis === "pack"
+                                ? "bg-[#0F6E56] text-white"
+                                : "text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            Per {packUnit} ({perPack})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (formData.priceBasis === "loose") return;
+                              const curMrp = parseFloat(formData.mrp);
+                              const curCost = parseFloat(formData.purchasePrice);
+                              const nextMrp =
+                                !isNaN(curMrp) && curMrp > 0
+                                  ? (+(curMrp / perPack).toFixed(2)).toString()
+                                  : formData.mrp;
+                              const nextCost =
+                                !isNaN(curCost) && curCost > 0
+                                  ? (+(curCost / perPack).toFixed(2)).toString()
+                                  : formData.purchasePrice;
+                              setFormData({
+                                ...formData,
+                                priceBasis: "loose",
+                                mrp: nextMrp,
+                                purchasePrice: nextCost,
+                              });
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                              formData.priceBasis === "loose"
+                                ? "bg-[#0F6E56] text-white"
+                                : "text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            Per {looseUnit} (1)
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className={`grid ${canViewCostPrice ? "grid-cols-2" : "grid-cols-1"} gap-3`}>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                            MRP per {formData.priceBasis === "pack" ? packUnit : looseUnit} (₹){" "}
+                            <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min={0}
+                            required
+                            value={formData.mrp}
+                            onChange={(e) => setFormData({ ...formData, mrp: e.target.value })}
+                            className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#0F6E56]"
+                          />
+                        </div>
+
+                        {canViewCostPrice && (
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                              Cost per {formData.priceBasis === "pack" ? packUnit : looseUnit} (₹)
+                            </label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min={0}
+                              value={formData.purchasePrice}
+                              onChange={(e) =>
+                                setFormData({ ...formData, purchasePrice: e.target.value })
+                              }
+                              className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#0F6E56]"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="mt-2 text-[11px] text-slate-600 font-mono">
+                        Calculated Rate: <strong>₹{eqPackMrp.toFixed(2)}/{packUnit}</strong> •{" "}
+                        <strong>₹{eqLooseMrp.toFixed(2)}/{looseUnit}</strong>
+                      </div>
+                    </div>
                   </div>
-                )}
-              </div>
+                );
+              })()}
 
               {/* Action Buttons */}
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">

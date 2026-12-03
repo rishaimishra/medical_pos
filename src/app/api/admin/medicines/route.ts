@@ -4,62 +4,16 @@ import { verifyAdminRequest } from "@/lib/auth";
 import { logAudit, getClientIp } from "@/lib/audit";
 import { checkStoreQuota } from "@/lib/entitlements";
 
-interface PackMetadata {
-  packUnit?: string;      // e.g. "Strip", "Box", "Bottle", "Vial", "Tube"
-  looseUnit?: string;     // e.g. "Tablet", "Capsule", "ml", "gm", "Dose"
-  unitsPerPack?: number;  // e.g. 10 tablets per strip
-  minStockLevel?: number; // low-stock threshold
-  notes?: string;
-  rackNo?: string;
-  shelfNo?: string;
-  boxNo?: string;
-}
+import {
+  type PackMetadata,
+  parsePackMetadata,
+  formatPackMetadata,
+  decomposeStock,
+  computeUnitPrices,
+  getBatchExactPackPrices,
+} from "@/lib/packaging";
 
-/**
- * Helper to encode/parse packaging and locator metadata in description
- */
-export function parsePackMetadata(description: string | null | undefined): { cleanDesc: string; meta: PackMetadata } {
-  if (!description) {
-    return {
-      cleanDesc: "",
-      meta: { packUnit: "Strip", looseUnit: "Tablet", unitsPerPack: 10, minStockLevel: 10 },
-    };
-  }
-
-  try {
-    const metaMatch = description.match(/<!--PACK_META:({.*?})-->/);
-    if (metaMatch && metaMatch[1]) {
-      const parsed = JSON.parse(metaMatch[1]);
-      const clean = description.replace(/<!--PACK_META:({.*?})-->/, "").trim();
-      return {
-        cleanDesc: clean,
-        meta: {
-          packUnit: parsed.packUnit || "Strip",
-          looseUnit: parsed.looseUnit || "Tablet",
-          unitsPerPack: typeof parsed.unitsPerPack === "number" ? parsed.unitsPerPack : 10,
-          minStockLevel: typeof parsed.minStockLevel === "number" ? parsed.minStockLevel : 10,
-          notes: parsed.notes || "",
-          rackNo: parsed.rackNo || "",
-          shelfNo: parsed.shelfNo || "",
-          boxNo: parsed.boxNo || "",
-        },
-      };
-    }
-  } catch (e) {
-    // Fallback if parsing fails
-  }
-
-  return {
-    cleanDesc: description,
-    meta: { packUnit: "Strip", looseUnit: "Tablet", unitsPerPack: 10, minStockLevel: 10 },
-  };
-}
-
-export function formatPackMetadata(cleanDesc: string, meta: PackMetadata): string {
-  const metaStr = JSON.stringify(meta);
-  const trimmed = cleanDesc.trim();
-  return trimmed ? `${trimmed}\n<!--PACK_META:${metaStr}-->` : `<!--PACK_META:${metaStr}-->`;
-}
+export { type PackMetadata, parsePackMetadata, formatPackMetadata };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET: Paginated & Filtered Medicine Master Catalog (Screen 9 & Module 1.6/1.7)
@@ -72,7 +26,7 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
-  const limit = Math.min(100, Math.max(5, parseInt(searchParams.get("limit") || "25", 10)));
+  const limit = Math.min(2000, Math.max(5, parseInt(searchParams.get("limit") || "25", 10)));
   const search = (searchParams.get("search") || "").trim();
   const category = (searchParams.get("category") || "").trim();
   const scheduleType = (searchParams.get("scheduleType") || "").trim();
@@ -178,6 +132,9 @@ export async function GET(req: NextRequest) {
     ]);
 
     // 3. Paginated medicine items with branch/store-specific batches
+    // Note: when stockFilter === "low_stock", per-medicine minStockLevel lives in PACK_META,
+    // so we evaluate all in-stock candidates before slicing to guarantee accurate pagination.
+    const isLowStockFilter = stockFilter === "low_stock";
     const skip = (page - 1) * limit;
     const medicines = await prisma.medicine.findMany({
       where,
@@ -203,8 +160,7 @@ export async function GET(req: NextRequest) {
         },
       },
       orderBy: { name: "asc" },
-      skip,
-      take: limit,
+      ...(isLowStockFilter ? {} : { skip, take: limit }),
     });
 
     // 4. Transform and calculate batch aggregation & packaging
@@ -222,9 +178,16 @@ export async function GET(req: NextRequest) {
       const minMrp = mrpList.length > 0 ? Math.min(...mrpList) : null;
       const maxMrp = mrpList.length > 0 ? Math.max(...mrpList) : null;
 
-      // Loose tablet price calculation (e.g. MRP / unitsPerPack)
+      const packUnit = meta.packUnit || "Strip";
+      const looseUnit = meta.looseUnit || "Tablet";
       const unitsPerPack = meta.unitsPerPack || 10;
-      const loosePrice = maxMrp ? +(maxMrp / unitsPerPack).toFixed(2) : null;
+      const maxBatchObj =
+        maxMrp !== null
+          ? validBatchesForPricing.find((b) => Number(b.mrp) === maxMrp) || validBatchesForPricing[0]
+          : null;
+      const { exactPackMrp } = getBatchExactPackPrices(meta, maxBatchObj?.batchNo);
+      const pricing = computeUnitPrices(maxMrp, null, unitsPerPack, exactPackMrp);
+      const stockBreakdown = decomposeStock(totalQuantity, unitsPerPack, packUnit, looseUnit);
 
       // Regulatory Rx requirement
       const requiresPrescription = m.scheduleType === "schedule_h" || m.scheduleType === "schedule_h1" || m.scheduleType === "narcotic";
@@ -243,11 +206,12 @@ export async function GET(req: NextRequest) {
         scheduleType: m.scheduleType,
         requiresPrescription,
         packaging: {
-          packUnit: meta.packUnit || "Strip",
-          looseUnit: meta.looseUnit || "Tablet",
+          packUnit,
+          looseUnit,
           unitsPerPack,
           minStockLevel: meta.minStockLevel !== undefined ? meta.minStockLevel : 10,
-          loosePrice,
+          loosePrice: pricing.looseMrp,
+          packPrice: pricing.packMrp,
         },
         rackDetails: {
           rackNo: meta.rackNo || (m.rackLocation ? m.rackLocation.split(",")[0]?.trim() : ""),
@@ -256,6 +220,10 @@ export async function GET(req: NextRequest) {
         },
         stockSummary: {
           totalQuantity,
+          packs: stockBreakdown.packs,
+          looseUnits: stockBreakdown.looseUnits,
+          formattedStock: stockBreakdown.formatted,
+          compactStock: stockBreakdown.compactFormatted,
           batchCount: m.batches.length,
           activeBatchCount: activeBatches.length,
           nearestExpiry,
@@ -264,16 +232,26 @@ export async function GET(req: NextRequest) {
           isLowStock: totalQuantity > 0 && totalQuantity <= (meta.minStockLevel !== undefined ? meta.minStockLevel : 10),
           isOutOfStock: totalQuantity <= 0,
         },
-        batches: m.batches,
+        batches: m.batches.map((b) => {
+          const { exactPackMrp: bExactPackMrp } = getBatchExactPackPrices(meta, b.batchNo);
+          const bPricing = computeUnitPrices(Number(b.mrp), null, unitsPerPack, bExactPackMrp);
+          return {
+            ...b,
+            packMrp: bPricing.packMrp,
+          };
+        }),
         createdAt: m.createdAt,
         updatedAt: m.updatedAt,
       };
     });
 
-    // Optional low-stock status threshold post-filter
+    // Apply post-filter and accurate pagination for low_stock
     let results = formattedMedicines;
-    if (stockFilter === "low_stock") {
-      results = results.filter((r) => r.stockSummary.isLowStock);
+    let effectiveTotalItems = totalMeds;
+    if (isLowStockFilter) {
+      const allLowStock = formattedMedicines.filter((r) => r.stockSummary.isLowStock);
+      effectiveTotalItems = allLowStock.length;
+      results = allLowStock.slice(skip, skip + limit);
     }
 
     return NextResponse.json({
@@ -283,8 +261,8 @@ export async function GET(req: NextRequest) {
       pagination: {
         page,
         limit,
-        totalItems: totalMeds,
-        totalPages: Math.ceil(totalMeds / limit) || 1,
+        totalItems: effectiveTotalItems,
+        totalPages: Math.ceil(effectiveTotalItems / limit) || 1,
       },
       stats: {
         totalMedicines: totalMeds,
@@ -598,6 +576,8 @@ export async function PUT(req: NextRequest) {
       shelfNo: finalShelfNo,
       boxNo: finalBoxNo,
       notes: existingMeta.notes || "",
+      batchPackMrps: existingMeta.batchPackMrps,
+      batchPackCosts: existingMeta.batchPackCosts,
     });
 
     let validGst = Number(targetMed.gstPercent);

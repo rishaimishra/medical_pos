@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminRequest } from "@/lib/auth";
 
+function futureDateStr(monthsAhead: number): string {
+  const d = new Date();
+  d.setMonth(d.getMonth() + monthsAhead);
+  return d.toISOString().split("T")[0];
+}
+
 export async function GET(req: NextRequest) {
   const auth = await verifyAdminRequest(req, { requiredPermission: "manage_medicines" });
   if (!auth.authorized || !auth.session) {
     return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
   }
 
-  const headers = "name,generic,company,category,hsn,gst,rack,schedule_type,pack_unit,loose_unit,units_per_pack,description";
+  const headers =
+    "name,generic,company,category,hsn,gst,rack,schedule_type,pack_unit,loose_unit,units_per_pack,stock_packs,loose_units,pack_mrp,pack_cost,batch_no,expiry_date,description";
+
   const rows = [
     [
       "Paracetamol 500mg",
@@ -21,7 +29,13 @@ export async function GET(req: NextRequest) {
       "Strip",
       "Tablet",
       "10",
-      "Common analgesic and antipyretic for mild to moderate fever.",
+      "10",
+      "5",
+      "50",
+      "38",
+      "PCM-2601",
+      futureDateStr(18),
+      "10 Strips + 5 Tablets = 105 total Tablets in stock.",
     ],
     [
       "Amoxicillin 500mg",
@@ -35,7 +49,13 @@ export async function GET(req: NextRequest) {
       "Strip",
       "Capsule",
       "10",
-      "Broad-spectrum antibiotic. Requires valid doctor prescription.",
+      "8",
+      "4",
+      "90",
+      "68",
+      "AMX-2602",
+      futureDateStr(20),
+      "Broad-spectrum antibiotic. 8 Strips + 4 Capsules = 84 Capsules.",
     ],
     [
       "Azithromycin 500mg",
@@ -49,7 +69,13 @@ export async function GET(req: NextRequest) {
       "Strip",
       "Tablet",
       "3",
-      "Macrolide antibiotic. Schedule H1 prescription register required.",
+      "20",
+      "1",
+      "120",
+      "92",
+      "AZM-2603",
+      futureDateStr(22),
+      "Macrolide antibiotic. 20 Strips + 1 Tablet = 61 Tablets.",
     ],
     [
       "Benadryl Cough Syrup 100ml",
@@ -63,7 +89,13 @@ export async function GET(req: NextRequest) {
       "Bottle",
       "ml",
       "100",
-      "Cough relief syrup for productive and dry cough.",
+      "12",
+      "0",
+      "145",
+      "110",
+      "BDR-2604",
+      futureDateStr(15),
+      "Cough relief syrup sold by full 100ml bottle (12 Bottles = 1200ml).",
     ],
     [
       "Pantoprazole 40mg",
@@ -77,7 +109,13 @@ export async function GET(req: NextRequest) {
       "Strip",
       "Tablet",
       "15",
-      "Proton pump inhibitor for acidity and GERD.",
+      "5",
+      "8",
+      "150",
+      "112",
+      "PAN-2605",
+      futureDateStr(24),
+      "Proton pump inhibitor. 5 Strips + 8 Tablets = 83 Tablets.",
     ],
   ];
 

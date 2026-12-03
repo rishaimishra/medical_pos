@@ -4,6 +4,13 @@ import { verifyAdminRequest } from "@/lib/auth";
 import { canAccessBranch, canAccessPage } from "@/lib/rbac";
 import { getTodayMidnightUtc } from "@/lib/config";
 import { requireStoreFeature } from "@/lib/entitlements";
+import {
+  parsePackMetadata,
+  decomposeStock,
+  computeUnitPrices,
+  normalizeUnitsPerPack,
+  getBatchExactPackPrices,
+} from "@/lib/packaging";
 
 /**
  * MODULE 2.3.1: Hardware Barcode Scanner Lookup Endpoint
@@ -76,6 +83,14 @@ export async function GET(req: NextRequest) {
         );
       }
 
+      const { meta } = parsePackMetadata(batchMatch.medicine.description);
+      const packUnit = meta.packUnit || "Strip";
+      const looseUnit = meta.looseUnit || "Tablet";
+      const unitsPerPack = normalizeUnitsPerPack(meta.unitsPerPack);
+      const { exactPackMrp } = getBatchExactPackPrices(meta, batchMatch.batchNo);
+      const pricing = computeUnitPrices(Number(batchMatch.mrp), null, unitsPerPack, exactPackMrp);
+      const stockBreakdown = decomposeStock(batchMatch.quantity, unitsPerPack, packUnit, looseUnit);
+
       return NextResponse.json({
         success: true,
         matchType: "batch",
@@ -86,6 +101,13 @@ export async function GET(req: NextRequest) {
           rackLocation: batchMatch.medicine.rackLocation,
           gstPercent: Number(batchMatch.medicine.gstPercent || 12),
           scheduleType: batchMatch.medicine.scheduleType,
+          packaging: {
+            packUnit,
+            looseUnit,
+            unitsPerPack,
+            packPrice: pricing.packMrp,
+            loosePrice: pricing.looseMrp,
+          },
         },
         batch: {
           id: batchMatch.id,
@@ -93,9 +115,12 @@ export async function GET(req: NextRequest) {
           expiryDate: batchMatch.expiryDate.toISOString(),
           quantity: batchMatch.quantity,
           mrp: Number(batchMatch.mrp),
+          packMrp: pricing.packMrp,
           purchasePrice: Number(batchMatch.purchasePrice),
+          stockBreakdown,
         },
         availableStock: batchMatch.quantity,
+        stockBreakdown,
       });
     }
 
@@ -181,6 +206,13 @@ export async function GET(req: NextRequest) {
       }
 
       const totalStock = medicineMatch.batches.reduce((sum, b) => sum + b.quantity, 0);
+      const { meta } = parsePackMetadata(medicineMatch.description);
+      const packUnit = meta.packUnit || "Strip";
+      const looseUnit = meta.looseUnit || "Tablet";
+      const unitsPerPack = normalizeUnitsPerPack(meta.unitsPerPack);
+      const { exactPackMrp } = getBatchExactPackPrices(meta, topBatch.batchNo);
+      const pricing = computeUnitPrices(Number(topBatch.mrp), null, unitsPerPack, exactPackMrp);
+      const stockBreakdown = decomposeStock(topBatch.quantity, unitsPerPack, packUnit, looseUnit);
 
       return NextResponse.json({
         success: true,
@@ -192,6 +224,13 @@ export async function GET(req: NextRequest) {
           rackLocation: medicineMatch.rackLocation,
           gstPercent: Number(medicineMatch.gstPercent || 12),
           scheduleType: medicineMatch.scheduleType,
+          packaging: {
+            packUnit,
+            looseUnit,
+            unitsPerPack,
+            packPrice: pricing.packMrp,
+            loosePrice: pricing.looseMrp,
+          },
         },
         batch: {
           id: topBatch.id,
@@ -199,11 +238,14 @@ export async function GET(req: NextRequest) {
           expiryDate: topBatch.expiryDate.toISOString(),
           quantity: topBatch.quantity,
           mrp: Number(topBatch.mrp),
+          packMrp: pricing.packMrp,
           purchasePrice: Number(topBatch.purchasePrice),
+          stockBreakdown,
         },
         availableStock: totalStock,
         batchStock: topBatch.quantity,
         totalBranchStock: totalStock,
+        stockBreakdown: decomposeStock(totalStock, unitsPerPack, packUnit, looseUnit),
       });
     }
 
