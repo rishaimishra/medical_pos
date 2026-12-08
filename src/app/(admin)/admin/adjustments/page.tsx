@@ -138,6 +138,7 @@ const STANDARDIZED_REASONS = [
   "Other Reason",
 ];
 
+
 function AdjustmentsContent() {
   const searchParams = useSearchParams();
   const preselectBatchId = searchParams.get("batchId");
@@ -809,15 +810,15 @@ function AdjustmentsContent() {
                             isPositive
                               ? "text-emerald-600 dark:text-emerald-400"
                               : isNegative
-                              ? "text-rose-600 dark:text-rose-400"
-                              : "text-foreground"
+                                ? "text-rose-600 dark:text-rose-400"
+                                : "text-foreground"
                           }
                         >
                           {adj.qtyBreakdown?.formatted
                             ? `${isPositive ? "+" : ""}${adj.qtyBreakdown.formatted}`
                             : isPositive
-                            ? `+${adj.quantity}`
-                            : `${adj.quantity}`}
+                              ? `+${adj.quantity}`
+                              : `${adj.quantity}`}
                         </span>
                         <div className="text-[10px] font-normal text-muted-foreground">
                           ({isPositive ? `+${adj.quantity}` : adj.quantity}{" "}
@@ -985,8 +986,8 @@ function AdjustmentsContent() {
                     {!selectedMedicineId
                       ? "-- Select medicine first --"
                       : batchesList.length === 0
-                      ? "-- No active batches found for this medicine --"
-                      : "-- Choose Batch --"}
+                        ? "-- No active batches found for this medicine --"
+                        : "-- Choose Batch --"}
                   </option>
                   {batchesList.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -1009,11 +1010,10 @@ function AdjustmentsContent() {
                   <button
                     type="button"
                     onClick={() => setAdjType("remove")}
-                    className={`py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                      adjType === "remove"
+                    className={`py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${adjType === "remove"
                         ? "border-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400 shadow-sm"
                         : "border-border/80 bg-background text-muted-foreground hover:bg-muted/50"
-                    }`}
+                      }`}
                   >
                     <ArrowDownLeft className="h-3.5 w-3.5" />
                     - Remove / Write-off
@@ -1022,11 +1022,10 @@ function AdjustmentsContent() {
                   <button
                     type="button"
                     onClick={() => setAdjType("add")}
-                    className={`py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                      adjType === "add"
+                    className={`py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${adjType === "add"
                         ? "border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shadow-sm"
                         : "border-border/80 bg-background text-muted-foreground hover:bg-muted/50"
-                    }`}
+                      }`}
                   >
                     <ArrowUpRight className="h-3.5 w-3.5" />
                     + Add Stock
@@ -1035,11 +1034,10 @@ function AdjustmentsContent() {
                   <button
                     type="button"
                     onClick={() => setAdjType("transfer")}
-                    className={`py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                      adjType === "transfer"
+                    className={`py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${adjType === "transfer"
                         ? "border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shadow-sm"
                         : "border-border/80 bg-background text-muted-foreground hover:bg-muted/50"
-                    }`}
+                      }`}
                   >
                     <ArrowLeftRight className="h-3.5 w-3.5" />
                     ⇄ Transfer Branch
@@ -1160,11 +1158,10 @@ function AdjustmentsContent() {
                 {/* Live Stock Calculation Banner */}
                 {selectedBatchInfo && (
                   <div
-                    className={`p-2.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 font-mono ${
-                      computedNewStock < 0
+                    className={`p-2.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 font-mono ${computedNewStock < 0
                         ? "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400"
                         : "border-border/80 bg-muted/40 text-foreground"
-                    }`}
+                      }`}
                   >
                     <span>
                       {currentStock} {adjType === "add" ? "+" : "-"} {parsedQty} ={" "}
