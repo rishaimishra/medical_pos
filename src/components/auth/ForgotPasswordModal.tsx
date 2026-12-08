@@ -229,8 +229,8 @@ export function ForgotPasswordModal({
     ? "bg-slate-900 border border-slate-700 text-slate-100"
     : "bg-white border border-slate-200 text-slate-900";
   const inputCls = cfg.dark
-    ? `w-full bg-slate-950/90 border border-slate-700 ${cfg.focusBorder} rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none`
-    : `w-full bg-slate-50 border border-slate-300 ${cfg.focusBorder} rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none`;
+    ? `w-full bg-slate-950/90 border border-slate-700 ${cfg.focusBorder} focus:ring-4 focus:ring-teal-500/15 rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none transition`
+    : `w-full bg-slate-50/70 border border-slate-300 focus:bg-white ${cfg.focusBorder} focus:ring-4 focus:ring-slate-900/5 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition`;
   const labelCls = cfg.dark
     ? "block text-xs font-bold text-slate-300"
     : "block text-xs font-bold text-slate-700";

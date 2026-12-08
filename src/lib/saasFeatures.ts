@@ -41,6 +41,9 @@ export interface FeatureMeta {
   key: FeatureKey;
   label: string;
   description: string;
+  simpleSummary: string;
+  example: string;
+  whereToFind: string;
   category: "Core POS & Stock" | "Portals & Messaging" | "Compliance & Exports" | "Analytics & Governance";
   recommendedTier: "Starter" | "Growth" | "Enterprise";
 }
@@ -48,15 +51,22 @@ export interface FeatureMeta {
 export interface QuotaMeta {
   key: QuotaResourceKey;
   label: string;
+  shortLabel?: string;
   unit: string;
   description: string;
+  example?: string;
 }
 
 export const SAAS_FEATURE_REGISTRY: FeatureMeta[] = [
   {
     key: "posBilling",
     label: "Counter Billing & Expiry-First Stock",
-    description: "Fast counter billing, sell soon-expiring batches first, and print thermal or A4 bills.",
+    description: "Fast counter billing, sell soon-expiring batches first, and print 58mm/80mm thermal or A4 bills.",
+    simpleSummary:
+      "Helps your billing counter work super fast. When you pick a medicine (by full packs or loose tablets), the software automatically sells the batch expiring soonest first so old stock doesn't waste, and lets you print A4, 80mm, or 58mm thermal bills.",
+    example:
+      "Suppose you have 2 boxes of Paracetamol 500mg — Batch A expires in May and Batch B expires in December. At checkout, the billing screen automatically picks Batch A first so it finishes before expiring.",
+    whereToFind: "Store Panel -> Billing Counter (POS)",
     category: "Core POS & Stock",
     recommendedTier: "Starter",
   },
@@ -64,13 +74,23 @@ export const SAAS_FEATURE_REGISTRY: FeatureMeta[] = [
     key: "salesAndReturnsCore",
     label: "Sales History & Easy Returns",
     description: "Find past bills and process partial or full medicine returns.",
+    simpleSummary:
+      "Keeps a full searchable history of past customer bills. If a patient brings back unopened medicines, you can quickly find their invoice, refund just the returned quantity (or whole bill), and choose whether to put good items back into shelf stock or mark them damaged.",
+    example:
+      "A patient bought 3 items two days ago and returns 1 unopened syrup bottle worth ₹140. Search their invoice in Sales & Bills, process a partial return for that 1 syrup, and choose 'Restock' to add it back to inventory.",
+    whereToFind: "Store Panel -> Sales & Bills, and Medicine Returns",
     category: "Core POS & Stock",
     recommendedTier: "Starter",
   },
   {
     key: "purchasesAndGrn",
     label: "Purchase Orders & Receive Stock (GRN)",
-    description: "Order stock from suppliers and add received batches with expiry dates.",
+    description: "Order stock from suppliers and record delivered batches, expiry dates & free bonus qty.",
+    simpleSummary:
+      "Lets you create purchase orders for medicine distributors and record incoming stock deliveries (GRN = Goods Received Note). Enter each medicine's batch number, expiry date, MRP, purchase rate, and free bonus quantity so stock counts stay accurate.",
+    example:
+      "Your wholesaler delivers 50 strips of Amoxicillin plus 5 free bonus strips. Record the delivery once in Purchase Orders / Receive Stock (GRN)—your stock goes up by 55 strips with exact batch expiry tracking.",
+    whereToFind: "Store Panel -> Purchase Orders -> Receive Stock (GRN), and Suppliers",
     category: "Core POS & Stock",
     recommendedTier: "Starter",
   },
@@ -78,6 +98,11 @@ export const SAAS_FEATURE_REGISTRY: FeatureMeta[] = [
     key: "bakiKhataCreditLedger",
     label: "Customer Credit (Baki Khata)",
     description: "Set customer credit limits, track unpaid balances, and record part payments.",
+    simpleSummary:
+      "Digital credit notebook ('Udhaar / Baki Khata') for regular trusted patients. Allow full or split credit billing at the counter, set a maximum credit limit per customer, see running unpaid balances, and record partial payments anytime.",
+    example:
+      "A regular patient buys ₹1,200 of monthly medicines, pays ₹500 cash today, and keeps ₹700 on credit. Their Baki Khata shows ₹700 due until they settle it next visit.",
+    whereToFind: "Store Panel -> Customers & Patients (and Credit pay mode in Billing Counter)",
     category: "Core POS & Stock",
     recommendedTier: "Starter",
   },
@@ -85,69 +110,119 @@ export const SAAS_FEATURE_REGISTRY: FeatureMeta[] = [
     key: "multiBranchManagement",
     label: "Multiple Store Branches",
     description: "Create and switch between branches with separate Drug License & GST details.",
+    simpleSummary:
+      "Manage two or more pharmacy branches under one owner account. Each branch can keep its own Drug License number, GST number, address printed on bills, separate stock batches, and assigned branch staff.",
+    example:
+      "You operate both 'City Main Pharmacy' and 'Hospital Gate Branch'. Switch between shops from one account, keep stock separate per branch, and print each branch's own GST & Drug License on its bills.",
+    whereToFind: "Store Panel -> Store Branches (or Store Settings -> Store Branches)",
     category: "Portals & Messaging",
     recommendedTier: "Growth",
   },
   {
     key: "supplierPortalAndGrn",
     label: "Online Supplier Portal",
-    description: "Let suppliers view POs, update prices, mark shipments, and track batches online.",
+    description: "Let suppliers view POs, quote rates, mark dispatches, and check supplied batches online.",
+    simpleSummary:
+      "Gives your medicine distributors their own separate login portal. Suppliers can view purchase orders you send them, submit updated item rates & MRP, mark orders as dispatched with invoice numbers, and view batches they supplied.",
+    example:
+      "You create a purchase order at night for 40 medicines. Next morning your wholesaler opens their Supplier Portal, confirms rates, and marks the shipment 'Dispatched' with the invoice number.",
+    whereToFind: "Home Page -> Supplier Portal, and Store Panel -> Purchase Orders / Suppliers",
     category: "Portals & Messaging",
     recommendedTier: "Growth",
   },
   {
     key: "patientPortalAndRxQueue",
     label: "Customer Portal & Prescription Upload",
-    description: "Let customers download bills, upload prescriptions to POS, get refill reminders & request returns.",
+    description: "Let customers upload prescriptions to POS, download bills, get refill reminders & request returns.",
+    simpleSummary:
+      "Gives patients their own online dashboard where they can upload doctor prescriptions directly to your POS counter, view and print past order invoices, track monthly medicine refills, and submit return requests.",
+    example:
+      "A customer clicks a photo of a doctor's prescription from home and uploads it. Your staff sees it directly inside the POS Billing Counter prescriptions queue and prepares the bill in minutes.",
+    whereToFind: "Home Page -> Patient Portal, and Store Panel -> Billing Counter (POS) -> Prescriptions",
     category: "Portals & Messaging",
     recommendedTier: "Growth",
   },
   {
     key: "twoWayMessagingInboxes",
     label: "Patient & Supplier Chat Inbox",
-    description: "Direct messages between your store, customers, and medicine suppliers.",
+    description: "Direct messages inside your store panel with registered customers and suppliers.",
+    simpleSummary:
+      "A built-in chat inbox inside your store panel so your pharmacy staff can reply to customer medicine questions and supplier order messages in one organized place—without mixing shop chats into personal phones.",
+    example:
+      "A patient sends a message asking if their prescribed medicine is available, or a supplier writes about a delayed delivery. Your team replies directly from Messages in the Store Panel.",
+    whereToFind: "Store Panel -> Messages (plus Patient & Supplier Portals)",
     category: "Portals & Messaging",
     recommendedTier: "Growth",
   },
   {
     key: "gstAndRegulatoryReports",
     label: "GST Tax Reports (GSTR-1/3B) & Schedule H/H1",
-    description: "GST tax breakup by HSN code and Schedule H/H1 controlled medicine register.",
+    description: "GST tax summary by slab & HSN code, plus Schedule H/H1 controlled medicine register.",
+    simpleSummary:
+      "Automatically prepares tax and drug-safety registers from your daily bills. Shows CGST/SGST totals grouped by tax percentage & HSN medicine code for GSTR-1/3B tax filing, plus keeps the Schedule H, H1, and X register with doctor & patient details.",
+    example:
+      "At month-end, open Reports & Profit to hand ready 5%/12%/18% GST tax summaries to your CA, or check/export the Schedule H1 antibiotic log if a Drug Inspector visits.",
+    whereToFind: "Store Panel -> Reports & Profit (GST & Schedule Drugs Tabs)",
     category: "Compliance & Exports",
     recommendedTier: "Growth",
   },
   {
     key: "excelAndCsvExports",
     label: "Excel (.xlsx) & CSV Downloads",
-    description: "One-click download of reports in multi-sheet Excel and CSV format.",
+    description: "One-click download of reports in Excel (.xlsx) & CSV, plus CSV exports of lists & ledgers.",
+    simpleSummary:
+      "Export key reports (Sales Summary, GST Reports, Schedule Drugs, and Unsold Stock) as multi-sheet Excel (.xlsx) or CSV files, and download your Medicines list (with pack & loose stock), Sales, Customers, Suppliers, Adjustments, and Accounts Ledger as CSV in one click.",
+    example:
+      "Need to send last month's GST summary or full medicines stock sheet to your accountant? Click Export Excel or Export CSV once and share the ready file immediately.",
+    whereToFind: "Export buttons in Reports & Profit, Medicines List, Sales & Bills, Customers, Suppliers & Accounts",
     category: "Compliance & Exports",
     recommendedTier: "Growth",
   },
   {
     key: "bulkMedicineImport",
-    label: "Bulk Medicine Upload (CSV / Excel)",
-    description: "Upload many medicines at once with preview and duplicate checks.",
+    label: "Bulk Medicine Upload (CSV)",
+    description: "Upload many medicines at once using a CSV file with preview, stock counts & duplicate checks.",
+    simpleSummary:
+      "Instead of typing medicines one by one, prepare your list in Excel (or use our Sample CSV template), save it as a .csv file, and upload hundreds of medicines—including packs & loose tablet stock—in one go with live preview and duplicate checks.",
+    example:
+      "Starting with 1,500 medicines? Enter brand name, pack unit (10 tabs/strip), and opening stock like '10 packs + 5 loose tablets' in the Sample CSV, preview for mistakes, and import all at once.",
+    whereToFind: "Store Panel -> Medicines List -> Import CSV (with Sample CSV template)",
     category: "Compliance & Exports",
     recommendedTier: "Growth",
   },
   {
     key: "barcodeAndThermalLabels",
     label: "Barcode Scanner & Sticker Labels",
-    description: "USB/Bluetooth barcode scanning and custom sticker label printing.",
+    description: "Hardware barcode lookup in POS and custom barcode sticker printing for bottles & strips.",
+    simpleSummary:
+      "Speed up checkout with a USB/Bluetooth barcode scanner, and print adhesive Code 128 barcode stickers (showing Medicine Name, Batch No, Expiry Date, MRP & Store Name in 50x25mm, 38x25mm, or 24-sheet sizes) for boxes or bottles without barcodes.",
+    example:
+      "Print custom MRP & expiry barcode labels from the POS screen for loose syrup bottles or repackaged strips; at billing time, just scan the sticker to pull up that exact batch immediately.",
+    whereToFind: "Store Panel -> Billing Counter (POS) -> Barcode Scan & Print Barcode Labels",
     category: "Compliance & Exports",
     recommendedTier: "Growth",
   },
   {
     key: "advancedBiAndProfitReports",
     label: "Sales Summary, Net Profit & Unsold Stock",
-    description: "12-month sales trends, real profit (after purchase cost) & unsold stock reports.",
+    description: "12-month sales trends, real net profit (after purchase cost) & unsold slow-moving stock reports.",
+    simpleSummary:
+      "Shows clear business health numbers: your real net profit (subtracting medicine purchase costs, returns, discounts, and expenses), 12-month sales & growth charts, and a list of slow or dead stock sitting unsold.",
+    example:
+      "Your counter collected ₹2,50,000 this month—this report shows how much real net profit remained after medicine purchase costs & shop expenses, and highlights batches unsold for 90+ days before they expire.",
+    whereToFind: "Store Panel -> Reports & Profit",
     category: "Analytics & Governance",
     recommendedTier: "Growth",
   },
   {
     key: "customDiscountsAndDayEndClose",
     label: "Discount Rules & Day-End Cash Close",
-    description: "Special discount offers, manager PIN approval & daily cash box counting.",
+    description: "Special discount offers, manager password approval & daily cash box closing.",
+    simpleSummary:
+      "Create reusable shop discount offers (like Senior Citizen % off or festival deals), protect custom high cashier discounts with a Manager Username & Password check, and tally cash box notes against expected Cash/UPI/Card sales each night.",
+    example:
+      "Create a 10% Senior Citizen discount offer, require a Manager login password if a cashier tries giving more than their 10% limit on a custom bill, and close the daily cash register every night.",
+    whereToFind: "Store Panel -> Discount Rules, and Accounts & Day Close -> Day Close Tab",
     category: "Analytics & Governance",
     recommendedTier: "Growth",
   },
@@ -155,27 +230,93 @@ export const SAAS_FEATURE_REGISTRY: FeatureMeta[] = [
     key: "expenseAndFinancialLedger",
     label: "Shop Expenses & Party Accounts",
     description: "Record shop rent/salary/bills and track customer & supplier account balances.",
+    simpleSummary:
+      "Keep all shop money in one place: log everyday expenses (rent, staff salary, electricity, misc bills) alongside a complete debit/credit ledger tracking payments received and balances owed to suppliers.",
+    example:
+      "Record ₹15,000 shop rent and ₹4,500 electricity bill under Expenses, then filter the financial ledger by supplier or payment type to see net cash flow anytime.",
+    whereToFind: "Store Panel -> Accounts & Day Close (Ledger & Expenses Tabs)",
     category: "Analytics & Governance",
     recommendedTier: "Growth",
   },
   {
     key: "auditAndBackupCompliance",
     label: "Activity History, Email Alerts & Backups",
-    description: "Track who did what, auto low-stock/expiry emails & 1-click database backups.",
+    description: "Staff activity log, daily low-stock/expiry alert emails & 1-click backup/restore.",
+    simpleSummary:
+      "Protects your store data and staff accountability: keeps an Activity History log of staff actions (stock edits, manager discount overrides, backups, logins), sends daily low-stock & near-expiry alert emails to your store email, and lets you download or restore database backups.",
+    example:
+      "Want to check who changed a stock count yesterday or gave an override discount? Open Activity History in Store Settings—and export a 1-click JSON backup before closing for safety.",
+    whereToFind: "Store Panel -> Store Settings (Staff Access & Activity History, and Backup & Restore Tabs)",
     category: "Analytics & Governance",
     recommendedTier: "Enterprise",
   },
 ];
 
 export const QUOTA_RESOURCE_REGISTRY: QuotaMeta[] = [
-  { key: "maxBranches", label: "Store Branches", unit: "branches", description: "Max branches allowed under one store (-1 = Unlimited)" },
-  { key: "maxStaffUsers", label: "Staff Accounts", unit: "users", description: "Max active admins, managers, pharmacists & cashiers" },
-  { key: "maxMedicines", label: "Medicines in List", unit: "medicines", description: "Max medicines added by the store" },
-  { key: "maxMonthlyInvoices", label: "Monthly Bills", unit: "bills/mo", description: "Monthly billing invoice limit" },
-  { key: "maxSuppliers", label: "Saved Suppliers", unit: "suppliers", description: "Max suppliers saved in your directory" },
-  { key: "maxRxStorageMb", label: "Prescription Files Space", unit: "MB", description: "Total space for uploaded patient prescriptions" },
-  { key: "maxCustomers", label: "Saved Customers", unit: "customers", description: "Max saved customer/patient records (-1 = Unlimited)" },
-  { key: "maxDiscountSchemes", label: "Discount Offers", unit: "offers", description: "Max active discount rules" },
+  {
+    key: "maxBranches",
+    label: "Store Branches",
+    shortLabel: "Branches",
+    unit: "branches",
+    description: "Max shop branches allowed under one store account (-1 = Unlimited)",
+    example: "Limit 3 lets you run 1 main pharmacy plus 2 additional branch outlets from one owner login.",
+  },
+  {
+    key: "maxStaffUsers",
+    label: "Staff Accounts",
+    shortLabel: "Staff Users",
+    unit: "users",
+    description: "Max active staff accounts (Admins, Pharmacists, Cashiers & Accountants)",
+    example: "Limit 5 lets 5 active staff logins work at once (e.g., 1 Owner, 2 Pharmacists, 2 Counter Cashiers). Inactive users don't count.",
+  },
+  {
+    key: "maxMedicines",
+    label: "Medicines in List",
+    shortLabel: "Medicines",
+    unit: "medicines",
+    description: "Max unique medicine items in your catalog (stock batches & packs are unlimited)",
+    example: "2,000 medicines lets you add 2,000 different medicine names/brands; each medicine can hold unlimited expiry batches and tablets.",
+  },
+  {
+    key: "maxMonthlyInvoices",
+    label: "Monthly Bills",
+    shortLabel: "Bills / Mo",
+    unit: "bills/mo",
+    description: "Maximum customer sales bills created per calendar month",
+    example: "1,000 bills/mo comfortably handles around 30–35 billed customers every single day of the month.",
+  },
+  {
+    key: "maxSuppliers",
+    label: "Saved Suppliers",
+    shortLabel: "Suppliers",
+    unit: "suppliers",
+    description: "Max medicine wholesalers / suppliers saved in your directory",
+    example: "25 suppliers lets you track 25 different distributors for Purchase Orders and payments.",
+  },
+  {
+    key: "maxRxStorageMb",
+    label: "Prescription Files Space",
+    shortLabel: "Rx Storage",
+    unit: "MB",
+    description: "Cloud storage space for uploaded customer prescriptions & attachment files",
+    example: "2,048 MB (2 GB) holds thousands of customer prescription photos and PDF files safely.",
+  },
+  {
+    key: "maxCustomers",
+    label: "Saved Customers",
+    shortLabel: "Customers",
+    unit: "customers",
+    description: "Max saved patient profiles (-1 = Unlimited; quick walk-in cash bills don't use slots)",
+    example: "2,000 customers lets you save phone numbers, Baki Khata & refill reminders for 2,000 regular patients.",
+  },
+  {
+    key: "maxDiscountSchemes",
+    label: "Discount Offers",
+    shortLabel: "Discounts",
+    unit: "offers",
+    description: "Max active discount offers running in your store at the same time",
+    example: "5 offers lets you keep 5 active offers live at once (such as Senior Citizen 10%, Chronic Care 5%, etc.). Inactive offers don't count.",
+  },
 ];
 
 export function buildEmptyFeatureFlags(defaultVal = false): PlanFeatureFlags {

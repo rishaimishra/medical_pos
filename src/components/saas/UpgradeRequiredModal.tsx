@@ -34,7 +34,7 @@ export function UpgradeRequiredModal() {
   const description =
     upgradeModal.customMessage ||
     (featureMeta
-      ? `${featureMeta.description} This feature is available on the ${featureMeta.recommendedTier} plan and above.`
+      ? `${featureMeta.simpleSummary || featureMeta.description} Available on the ${featureMeta.recommendedTier} plan and above.`
       : quotaMeta && upgradeModal.used !== undefined && upgradeModal.limit !== undefined
       ? `You have used ${upgradeModal.used} of ${upgradeModal.limit} ${quotaMeta.unit} allowed on ${
           entitlements?.planName || "your current plan"
@@ -79,6 +79,12 @@ export function UpgradeRequiredModal() {
 
         <div className="p-5 space-y-4 text-xs">
           <p className="text-slate-600 leading-relaxed">{description}</p>
+
+          {featureMeta?.example && !upgradeModal.customMessage && (
+            <div className="p-3 rounded-2xl bg-amber-50/80 border border-amber-200 text-amber-950 text-[11px] leading-relaxed">
+              <strong className="text-amber-800">Example:</strong> {featureMeta.example}
+            </div>
+          )}
 
           <div className="p-3 rounded-2xl bg-[#EAF2F4] border border-slate-200 flex items-center justify-between">
             <div>

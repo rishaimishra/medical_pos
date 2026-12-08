@@ -17,6 +17,10 @@ import {
 import { toast } from "@/stores/useToastStore";
 import type { FeatureMeta, QuotaMeta } from "@/lib/saasFeatures";
 import PlanDetailsCard from "@/components/saas/PlanDetailsCard";
+import FeatureInfoModal, {
+  FeatureInfoButton,
+  type InfoModalTarget,
+} from "@/components/saas/FeatureInfoModal";
 
 const BILLING_CYCLES = [
   { value: "monthly", label: "Monthly (Every Month)" },
@@ -54,6 +58,7 @@ export default function SuperAdminPlansPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<any | null>(null);
   const [form, setForm] = useState<any>(null);
+  const [infoTarget, setInfoTarget] = useState<InfoModalTarget | null>(null);
 
   const loadPlans = useCallback(async () => {
     setLoading(true);
@@ -646,9 +651,22 @@ export default function SuperAdminPlansPage() {
                     const isUnlimited = val === -1;
                     return (
                       <div key={q.key} className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-slate-800">{q.label}</span>
-                          <label className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-700 cursor-pointer">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-bold text-slate-800 truncate">{q.label}</span>
+                            <FeatureInfoButton
+                              label={q.label}
+                              onClick={() =>
+                                setInfoTarget({
+                                  kind: "quota",
+                                  quota: q,
+                                  planName: form.name || undefined,
+                                  limitValue: val,
+                                })
+                              }
+                            />
+                          </div>
+                          <label className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-700 cursor-pointer shrink-0">
                             <input
                               type="checkbox"
                               checked={isUnlimited}
@@ -688,9 +706,14 @@ export default function SuperAdminPlansPage() {
 
               {/* Section 3: 16-Feature Matrix Grouped by 4 Categories */}
               <div className="border-t border-slate-100 pt-5 space-y-4">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  3. Included Features ({featureRegistry.length} Options)
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                    3. Included Features ({featureRegistry.length} Options)
+                  </h3>
+                  <span className="text-[11px] font-medium text-slate-500">
+                    Click any <strong>(i)</strong> button for a simple explanation &amp; store example
+                  </span>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {FEATURE_CATEGORIES.map((category) => {
                     const items = featureRegistry.filter((f) => f.category === category);
@@ -731,9 +754,23 @@ export default function SuperAdminPlansPage() {
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center justify-between gap-2">
                                     <span className="font-bold text-slate-900">{feat.label}</span>
-                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 text-slate-600 shrink-0">
-                                      {feat.recommendedTier}
-                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600">
+                                        {feat.recommendedTier}
+                                      </span>
+                                      <FeatureInfoButton
+                                        label={feat.label}
+                                        size="sm"
+                                        onClick={() =>
+                                          setInfoTarget({
+                                            kind: "feature",
+                                            feature: feat,
+                                            planName: form.name || undefined,
+                                            included: checked,
+                                          })
+                                        }
+                                      />
+                                    </div>
                                   </div>
                                   <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
                                     {feat.description}
@@ -771,6 +808,8 @@ export default function SuperAdminPlansPage() {
           </div>
         </div>
       )}
+
+      <FeatureInfoModal target={infoTarget} onClose={() => setInfoTarget(null)} />
     </div>
   );
 }

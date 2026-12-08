@@ -20,6 +20,10 @@ import {
 } from "lucide-react";
 import { toast } from "@/stores/useToastStore";
 import { formatLimit } from "@/lib/saasFeatures";
+import FeatureInfoModal, {
+  FeatureInfoButton,
+  type InfoModalTarget,
+} from "@/components/saas/FeatureInfoModal";
 
 type TabKey = "overview" | "branches" | "staff" | "subscription" | "audit" | "operations";
 
@@ -49,6 +53,7 @@ function SuperAdminStoreDetailContent() {
   const [offMethod, setOffMethod] = useState("neft");
   const [offRef, setOffRef] = useState("");
   const [saving, setSaving] = useState(false);
+  const [infoTarget, setInfoTarget] = useState<InfoModalTarget | null>(null);
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
@@ -667,21 +672,37 @@ function SuperAdminStoreDetailContent() {
 
           {subCur?.effectiveFeatures && (
             <div className="bg-white border border-slate-200 rounded-2xl p-5">
-              <p className="text-xs font-extrabold text-slate-800 mb-3">Features Included in This Plan</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <p className="text-xs font-extrabold text-slate-800">Features Included in This Plan</p>
+                <span className="text-[11px] text-slate-500">Click (i) for explanation &amp; example</span>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
                 {subscription.featureRegistry.map((f: any) => {
                   const enabled = Boolean(subCur.effectiveFeatures[f.key]);
                   return (
                     <div
                       key={f.key}
-                      className={`px-3 py-2 rounded-xl border flex items-center gap-2 ${
+                      className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 ${
                         enabled
                           ? "bg-emerald-50/70 border-emerald-200 text-emerald-800"
                           : "bg-slate-50 border-slate-200 text-slate-400"
                       }`}
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate font-semibold">{f.label}</span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate font-semibold">{f.label}</span>
+                      </div>
+                      <FeatureInfoButton
+                        label={f.label}
+                        onClick={() =>
+                          setInfoTarget({
+                            kind: "feature",
+                            feature: f,
+                            planName: subCur?.planName || undefined,
+                            included: enabled,
+                          })
+                        }
+                      />
                     </div>
                   );
                 })}
@@ -1122,6 +1143,8 @@ function SuperAdminStoreDetailContent() {
           </div>
         </div>
       )}
+
+      <FeatureInfoModal target={infoTarget} onClose={() => setInfoTarget(null)} />
     </div>
   );
 }

@@ -747,19 +747,22 @@ export default function MedicalPosHomePage() {
             </div>
 
             {plansLoading ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {[0, 1].map((idx) => (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                {[0, 1, 2, 3].map((idx) => (
                   <div
                     key={idx}
-                    className="bg-white border border-slate-200 rounded-3xl p-7 h-80 animate-pulse space-y-4"
+                    className="bg-white border border-slate-200 rounded-2xl p-5 h-[460px] animate-pulse space-y-3"
                   >
-                    <div className="h-5 w-32 bg-slate-200 rounded-lg" />
-                    <div className="h-7 w-56 bg-slate-200 rounded-lg" />
-                    <div className="h-20 bg-slate-100 rounded-2xl" />
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="h-8 bg-slate-100 rounded-xl" />
-                      <div className="h-8 bg-slate-100 rounded-xl" />
+                    <div className="h-4 w-24 bg-slate-200 rounded-md" />
+                    <div className="h-6 w-44 bg-slate-200 rounded-md" />
+                    <div className="h-16 bg-slate-100 rounded-xl" />
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div className="h-7 bg-slate-100 rounded-lg" />
+                      <div className="h-7 bg-slate-100 rounded-lg" />
+                      <div className="h-7 bg-slate-100 rounded-lg" />
+                      <div className="h-7 bg-slate-100 rounded-lg" />
                     </div>
+                    <div className="h-40 bg-slate-100 rounded-xl" />
                   </div>
                 ))}
               </div>
@@ -768,7 +771,17 @@ export default function MedicalPosHomePage() {
                 No active plans match the selected billing filter.
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div
+                className={`grid grid-cols-1 gap-4 ${
+                  filteredPublicPlans.length === 1
+                    ? "max-w-md mx-auto"
+                    : filteredPublicPlans.length === 2
+                    ? "md:grid-cols-2 max-w-3xl mx-auto"
+                    : filteredPublicPlans.length === 3
+                    ? "md:grid-cols-2 lg:grid-cols-3 max-w-6xl mx-auto"
+                    : "md:grid-cols-2 xl:grid-cols-4"
+                }`}
+              >
                 {filteredPublicPlans.map((plan) => {
                   const isFreeTrial = plan.code === "FREE_TRIAL" || Number(plan.priceInr) <= 0;
                   return (
@@ -777,42 +790,43 @@ export default function MedicalPosHomePage() {
                       plan={plan}
                       featureRegistry={featureRegistry}
                       quotaRegistry={quotaRegistry}
+                      compact={true}
                       showGstNote={!isFreeTrial}
                       footerSlot={
                         isFreeTrial ? (
                           <Link
                             href={adminUser ? "/admin/billing" : "/setup/wizard"}
-                            className="w-full py-3.5 px-5 rounded-2xl bg-[#0F6E56] hover:bg-[#0b5643] text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-all shadow-sm"
+                            className="w-full py-2.5 px-4 rounded-xl bg-[#0F6E56] hover:bg-[#0b5643] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
                           >
-                            <Sparkles className="w-4 h-4" />
+                            <Sparkles className="w-3.5 h-3.5" />
                             <span>
                               {adminUser
-                                ? "Check Trial Status & Upgrade Options"
+                                ? "Check Trial Status"
                                 : `Start ${plan.trialDays || defaultTrialDays}-Day Free Trial`}
                             </span>
-                            <ArrowRight className="w-4 h-4" />
+                            <ArrowRight className="w-3.5 h-3.5" />
                           </Link>
                         ) : adminUser ? (
                           <Link
                             href="/admin/billing"
-                            className="w-full py-3.5 px-5 rounded-2xl bg-[#1F4E5B] hover:bg-[#163a44] text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-all shadow-sm"
+                            className="w-full py-2.5 px-4 rounded-xl bg-[#1F4E5B] hover:bg-[#163a44] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
                           >
-                            <CreditCard className="w-4 h-4" />
-                            <span>Select or Upgrade in Store Billing</span>
-                            <ArrowRight className="w-4 h-4" />
+                            <CreditCard className="w-3.5 h-3.5" />
+                            <span>Select or Upgrade in Billing</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
                           </Link>
                         ) : (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="flex flex-col gap-2">
                             <Link
                               href="/setup/wizard"
-                              className="py-3 px-4 rounded-2xl bg-[#0F6E56] hover:bg-[#0b5643] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                              className="w-full py-2.5 px-3.5 rounded-xl bg-[#0F6E56] hover:bg-[#0b5643] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
                             >
                               <span>Start {defaultTrialDays}-Day Free Trial</span>
                               <ArrowRight className="w-3.5 h-3.5" />
                             </Link>
                             <Link
                               href="/admin/billing"
-                              className="py-3 px-4 rounded-2xl bg-[#EAF2F4] hover:bg-[#d8e6ea] text-[#1F4E5B] font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                              className="w-full py-2 px-3.5 rounded-xl bg-[#EAF2F4] hover:bg-[#d8e6ea] text-[#1F4E5B] font-extrabold text-[11px] flex items-center justify-center gap-1.5 transition-colors"
                             >
                               <span>Store Login &amp; Subscribe</span>
                             </Link>
