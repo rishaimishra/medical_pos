@@ -4,6 +4,7 @@
 
 export type SupplierSystemRole = "owner" | "sales" | "dispatch" | "accountant";
 
+
 export type SupplierPermissionKey =
   | "view_orders"
   | "quote_prices"
