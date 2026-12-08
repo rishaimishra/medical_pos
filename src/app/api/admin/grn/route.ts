@@ -232,10 +232,14 @@ export async function POST(req: NextRequest) {
           targetBatchId = createdBatch.id;
         }
 
-        // 2. Update POItem tracking
+        // 2. Update POItem tracking without double-counting supplier pre-dispatch bonus on first inward
         const currentPOItem = await tx.pOItem.findUnique({ where: { id: line.poItemId } });
-        const updatedReceivedQty = (currentPOItem?.receivedQty || 0) + line.receivedQty;
-        const updatedBonusQty = (currentPOItem?.bonusQty || 0) + line.bonusQty;
+        const previouslyReceived = currentPOItem?.receivedQty || 0;
+        const updatedReceivedQty = previouslyReceived + line.receivedQty;
+        const updatedBonusQty =
+          previouslyReceived === 0
+            ? line.bonusQty
+            : (currentPOItem?.bonusQty || 0) + line.bonusQty;
 
         await tx.pOItem.update({
           where: { id: line.poItemId },
@@ -244,6 +248,7 @@ export async function POST(req: NextRequest) {
             bonusQty: updatedBonusQty,
             batchNo: line.batchNo,
             expiryDate: line.expiryDate,
+            ...(line.mfgDate ? { mfgDate: line.mfgDate } : {}),
           },
         });
 

@@ -188,7 +188,7 @@ export async function PATCH(req: NextRequest) {
           data: { status: "read" },
         });
       }
-    } else if (body.markAllRead && linkedCtx.supplierIds.length > 0) {
+    } else if ((body.markAllRead || body.action === "mark_all_read") && linkedCtx.supplierIds.length > 0) {
       await prisma.supplierMessage.updateMany({
         where: {
           supplierId: { in: linkedCtx.supplierIds },

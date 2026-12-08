@@ -305,7 +305,49 @@ export async function PATCH(req: NextRequest) {
     }
 
     const nextActive = body.active !== undefined ? Boolean(body.active) : target.active;
-    const nextRole = body.role !== undefined ? String(body.role).trim().toLowerCase() : target.role;
+    const requestedRole = body.role !== undefined ? String(body.role).trim().toLowerCase() : target.role;
+    const hasCustomRolePayload = body.customRoleId !== undefined;
+    const parsedCustomRoleId =
+      hasCustomRolePayload && body.customRoleId
+        ? parseInt(String(body.customRoleId), 10)
+        : null;
+
+    let nextRole = requestedRole;
+    let nextCustomRoleId: number | null | undefined = undefined;
+
+    if (hasCustomRolePayload) {
+      if (parsedCustomRoleId && !isNaN(parsedCustomRoleId)) {
+        const premGate = await requireSupplierFeature(accountId, "supplierCustomRolesAndAudit");
+        if (!premGate.allowed && premGate.response) return premGate.response;
+        const customRole = await prisma.supplierRole.findFirst({
+          where: { id: parsedCustomRoleId, supplierAccountId: accountId },
+        });
+        if (!customRole) {
+          return NextResponse.json({ success: false, message: "Selected custom role not found for your company." }, { status: 404 });
+        }
+        nextRole = customRole.slug;
+        nextCustomRoleId = customRole.id;
+      } else {
+        nextCustomRoleId = null;
+        if (!["owner", "sales", "dispatch", "accountant"].includes(nextRole)) {
+          return NextResponse.json({ success: false, message: "Invalid built-in role selected." }, { status: 400 });
+        }
+      }
+    } else if (body.role !== undefined) {
+      if (!["owner", "sales", "dispatch", "accountant"].includes(nextRole)) {
+        const matchingCustom = await prisma.supplierRole.findFirst({
+          where: { supplierAccountId: accountId, slug: nextRole },
+        });
+        if (!matchingCustom) {
+          return NextResponse.json({ success: false, message: "Invalid staff role selected." }, { status: 400 });
+        }
+        const premGate = await requireSupplierFeature(accountId, "supplierCustomRolesAndAudit");
+        if (!premGate.allowed && premGate.response) return premGate.response;
+        nextCustomRoleId = matchingCustom.id;
+      } else {
+        nextCustomRoleId = null;
+      }
+    }
 
     // Never allow deactivating or demoting the last active owner
     if (target.role === "owner" && (!nextActive || nextRole !== "owner")) {
@@ -333,12 +375,20 @@ export async function PATCH(req: NextRequest) {
       nextPasswordHash = await bcrypt.hash(body.newPassword, 10);
     }
 
+    const updatedPermissions =
+      body.permissions !== undefined
+        ? body.permissions === null
+          ? null
+          : JSON.stringify(sanitizePermissions(body.permissions))
+        : undefined;
+
     const updated = await prisma.supplierUser.update({
       where: { id: target.id },
       data: {
         active: nextActive,
         role: nextRole,
-        customRoleId: body.customRoleId !== undefined ? (body.customRoleId ? Number(body.customRoleId) : null) : undefined,
+        ...(nextCustomRoleId !== undefined ? { customRoleId: nextCustomRoleId } : {}),
+        ...(updatedPermissions !== undefined ? { permissions: updatedPermissions } : {}),
         name: body.name !== undefined ? String(body.name).trim() : undefined,
         phone: body.phone !== undefined ? String(body.phone).trim() || null : undefined,
         ...(nextPasswordHash ? { password: nextPasswordHash } : {}),

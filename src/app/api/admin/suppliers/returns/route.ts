@@ -132,9 +132,39 @@ export async function POST(req: NextRequest) {
       const qty = Math.max(1, parseInt(String(it.quantity || 0), 10) || 0);
       const unitPrice = Math.max(0, Number(it.unitPrice || 0));
       const itemName = String(it.itemName || "").trim();
+      const batchId = it.batchId ? parseInt(String(it.batchId), 10) : null;
       if (!itemName || qty <= 0 || unitPrice <= 0) continue;
+
+      if (batchId && !isNaN(batchId)) {
+        const targetBatch = await prisma.batch.findUnique({
+          where: { id: batchId },
+          include: { medicine: { select: { storeId: true } } },
+        });
+        const pendingItems = await prisma.supplierReturnClaimItem.findMany({
+          where: { batchId, claim: { storeId, status: "pending" } },
+          select: { quantity: true },
+        });
+        if (!targetBatch || (targetBatch.medicine?.storeId && targetBatch.medicine.storeId !== storeId)) {
+          return NextResponse.json(
+            { success: false, message: `Selected batch '${it.batchNo || batchId}' does not belong to your store.` },
+            { status: 404 }
+          );
+        }
+        const alreadyPendingQty = pendingItems.reduce((s, r) => s + (r.quantity || 0), 0);
+        const availableToClaim = Math.max(0, targetBatch.quantity - alreadyPendingQty);
+        if (qty > availableToClaim) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: `Only ${availableToClaim} unit(s) of batch ${targetBatch.batchNo} are available to claim (${alreadyPendingQty} already in pending returns).`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       cleanItems.push({
-        batchId: it.batchId ? parseInt(String(it.batchId), 10) : null,
+        batchId,
         medicineId: it.medicineId ? parseInt(String(it.medicineId), 10) : null,
         batchNo: it.batchNo ? String(it.batchNo).trim() : null,
         itemName,

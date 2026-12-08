@@ -32,7 +32,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import PlanDetailsCard, { type PlanCardData } from "@/components/saas/PlanDetailsCard";
-import type { FeatureMeta, QuotaMeta } from "@/lib/saasFeatures";
+import type { AnyFeatureMeta, AnyQuotaMeta } from "@/components/saas/FeatureInfoModal";
 
 export default function MedicalPosHomePage() {
   const [setupDone, setSetupDone] = useState<boolean | null>(null);
@@ -43,8 +43,11 @@ export default function MedicalPosHomePage() {
     null
   );
   const [publicPlans, setPublicPlans] = useState<PlanCardData[]>([]);
-  const [featureRegistry, setFeatureRegistry] = useState<FeatureMeta[]>([]);
-  const [quotaRegistry, setQuotaRegistry] = useState<QuotaMeta[]>([]);
+  const [featureRegistry, setFeatureRegistry] = useState<AnyFeatureMeta[]>([]);
+  const [quotaRegistry, setQuotaRegistry] = useState<AnyQuotaMeta[]>([]);
+  const [supplierPlans, setSupplierPlans] = useState<PlanCardData[]>([]);
+  const [supplierFeatureRegistry, setSupplierFeatureRegistry] = useState<AnyFeatureMeta[]>([]);
+  const [supplierQuotaRegistry, setSupplierQuotaRegistry] = useState<AnyQuotaMeta[]>([]);
   const [defaultTrialDays, setDefaultTrialDays] = useState<number>(14);
   const [plansLoading, setPlansLoading] = useState<boolean>(true);
   const [planCycleFilter, setPlanCycleFilter] = useState<
@@ -103,6 +106,9 @@ export default function MedicalPosHomePage() {
           setPublicPlans(json.plans || []);
           setFeatureRegistry(json.featureRegistry || []);
           setQuotaRegistry(json.quotaRegistry || []);
+          setSupplierPlans(json.supplierPlans || []);
+          setSupplierFeatureRegistry(json.supplierFeatureRegistry || []);
+          setSupplierQuotaRegistry(json.supplierQuotaRegistry || []);
           if (json.defaultTrialDays) {
             setDefaultTrialDays(Number(json.defaultTrialDays) || 14);
           }
@@ -112,10 +118,15 @@ export default function MedicalPosHomePage() {
       .finally(() => setPlansLoading(false));
   }, []);
 
-  const hasQuarterlyPlans = publicPlans.some((p) => p.billingCycle === "quarterly");
-  const hasYearlyPlans = publicPlans.some((p) => p.billingCycle === "yearly");
-  const hasLifetimePlans = publicPlans.some((p) => p.billingCycle === "lifetime");
-  const filteredPublicPlans = publicPlans.filter((p) => {
+  const allCatalogPlans = [...publicPlans, ...supplierPlans];
+  const hasQuarterlyPlans = allCatalogPlans.some((p) => p.billingCycle === "quarterly");
+  const hasYearlyPlans = allCatalogPlans.some((p) => p.billingCycle === "yearly");
+  const hasLifetimePlans = allCatalogPlans.some((p) => p.billingCycle === "lifetime");
+  const filteredStorePlans = publicPlans.filter((p) => {
+    if (planCycleFilter === "all") return true;
+    return p.billingCycle === planCycleFilter;
+  });
+  const filteredSupplierPlans = supplierPlans.filter((p) => {
     if (planCycleFilter === "all") return true;
     return p.billingCycle === planCycleFilter;
   });
@@ -576,7 +587,7 @@ export default function MedicalPosHomePage() {
                   </div>
                 </div>
 
-                <div className="px-6 sm:px-7 pb-7 pt-1">
+                <div className="px-6 sm:px-7 pb-7 pt-1 space-y-2.5">
                   <Link
                     href={supplierUser ? "/supplier/dashboard" : "/supplier/login"}
                     className="w-full py-3.5 px-5 rounded-2xl bg-[#283566] hover:bg-[#1e284f] text-white font-extrabold text-sm flex items-center justify-center gap-2 transition-all shadow-sm"
@@ -586,6 +597,13 @@ export default function MedicalPosHomePage() {
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
+                  <a
+                    href="#supplier-plans"
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#EEF0F8] hover:bg-indigo-100 text-[#283566] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>View Supplier Plans (₹0 / ₹499 / ₹999)</span>
+                  </a>
                 </div>
               </div>
 
@@ -667,177 +685,383 @@ export default function MedicalPosHomePage() {
             </div>
           </section>
 
-          {/* Section 2: Dynamic Pricing Plans & 14-Day Free Trial */}
-          <section id="plans" className="space-y-6 scroll-mt-24">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          {/* Section 2: Both Panel Subscription Plans Side-by-Side / Stacked with Clear Separation */}
+          <section id="plans" className="space-y-8 scroll-mt-24">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div>
                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0F6E56]">
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Live Plans &amp; {defaultTrialDays}-Day Free Trial</span>
+                  <span>Transparent Pricing for Both Panels</span>
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-                  Simple Pharmacy Plans — Start Free for {defaultTrialDays} Days
+                  Separate Plans for Pharmacy Stores &amp; Medicine Distributors
                 </h2>
                 <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-                  Every new pharmacy gets full Growth features free for {defaultTrialDays} days to test billing, stock expiry safety, supplier/customer portals, and GST reports.
+                  See plans for both panels clearly in one place — medical shops get a {defaultTrialDays}-day free trial, and wholesale suppliers can join free at ₹0 forever.
                 </p>
               </div>
 
-              <div className="inline-flex flex-wrap bg-white border border-slate-200 rounded-2xl p-1 text-xs font-bold shrink-0 shadow-2xs">
-                {(
-                  [
-                    { id: "all", label: "All Plans" },
-                    { id: "monthly", label: "Monthly" },
-                    ...(hasQuarterlyPlans ? [{ id: "quarterly", label: "Every 3 Months" } as const] : []),
-                    ...(hasYearlyPlans ? [{ id: "yearly", label: "Yearly" } as const] : []),
-                    ...(hasLifetimePlans ? [{ id: "lifetime", label: "One-Time" } as const] : []),
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setPlanCycleFilter(opt.id)}
-                    className={`px-3.5 py-1.5 rounded-xl cursor-pointer transition-colors ${
-                      planCycleFilter === opt.id
-                        ? "bg-[#1F4E5B] text-white"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <a
+                  href="#store-plans"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EAF2F4] hover:bg-[#d8e6ea] text-[#1F4E5B] text-xs font-extrabold border border-[#1F4E5B]/20 transition"
+                >
+                  <Store className="w-3.5 h-3.5" />
+                  <span>Panel 1: Pharmacy Store ({publicPlans.length})</span>
+                </a>
+                <a
+                  href="#supplier-plans"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EEF0F8] hover:bg-indigo-100 text-[#283566] text-xs font-extrabold border border-[#283566]/20 transition"
+                >
+                  <Truck className="w-3.5 h-3.5" />
+                  <span>Panel 2: Supplier / Wholesaler ({supplierPlans.length})</span>
+                </a>
 
-            {/* 3-Step Free Trial How It Works Strip */}
-            <div className="bg-gradient-to-r from-[#EAF5F0] via-white to-[#EEF0F8] border border-emerald-200/80 rounded-3xl p-5 grid grid-cols-1 md:grid-cols-3 gap-4 shadow-xs">
-              <div className="flex items-start gap-3">
-                <span className="w-7 h-7 rounded-xl bg-[#0F6E56] text-white text-xs font-black flex items-center justify-center shrink-0">
-                  1
-                </span>
-                <div>
-                  <h3 className="text-xs font-extrabold text-slate-900">Quick Store Setup</h3>
-                  <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                    Complete the quick 4-step store setup — your {defaultTrialDays}-day free trial starts immediately without any card.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <span className="w-7 h-7 rounded-xl bg-[#1F4E5B] text-white text-xs font-black flex items-center justify-center shrink-0">
-                  2
-                </span>
-                <div>
-                  <h3 className="text-xs font-extrabold text-slate-900">Use Full Features Free</h3>
-                  <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                    Test POS counter billing, batch expiry tracking, Baki Khata, GST reports, and patient/supplier portals live.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <span className="w-7 h-7 rounded-xl bg-[#283566] text-white text-xs font-black flex items-center justify-center shrink-0">
-                  3
-                </span>
-                <div>
-                  <h3 className="text-xs font-extrabold text-slate-900">Zero Data Loss After Trial</h3>
-                  <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                    All your medicines, customers, and bills stay safe — choose Starter, Growth, or Enterprise anytime in Billing.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {plansLoading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-                {[0, 1, 2, 3].map((idx) => (
-                  <div
-                    key={idx}
-                    className="bg-white border border-slate-200 rounded-2xl p-5 h-[460px] animate-pulse space-y-3"
-                  >
-                    <div className="h-4 w-24 bg-slate-200 rounded-md" />
-                    <div className="h-6 w-44 bg-slate-200 rounded-md" />
-                    <div className="h-16 bg-slate-100 rounded-xl" />
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <div className="h-7 bg-slate-100 rounded-lg" />
-                      <div className="h-7 bg-slate-100 rounded-lg" />
-                      <div className="h-7 bg-slate-100 rounded-lg" />
-                      <div className="h-7 bg-slate-100 rounded-lg" />
-                    </div>
-                    <div className="h-40 bg-slate-100 rounded-xl" />
+                {(hasQuarterlyPlans || hasYearlyPlans || hasLifetimePlans) && (
+                  <div className="inline-flex flex-wrap bg-white border border-slate-200 rounded-2xl p-1 text-xs font-bold shadow-2xs">
+                    {(
+                      [
+                        { id: "all", label: "All Cycles" },
+                        { id: "monthly", label: "Monthly" },
+                        ...(hasQuarterlyPlans ? [{ id: "quarterly", label: "Every 3 Months" } as const] : []),
+                        ...(hasYearlyPlans ? [{ id: "yearly", label: "Yearly" } as const] : []),
+                        ...(hasLifetimePlans ? [{ id: "lifetime", label: "One-Time" } as const] : []),
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setPlanCycleFilter(opt.id)}
+                        className={`px-3 py-1.5 rounded-xl cursor-pointer transition-colors ${
+                          planCycleFilter === opt.id
+                            ? "bg-slate-900 text-white"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
-            ) : filteredPublicPlans.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-3xl p-10 text-center text-sm text-slate-500">
-                No active plans match the selected billing filter.
+            </div>
+
+            {/* PANEL 1: PHARMACY STORE SUBSCRIPTION PLANS */}
+            <div
+              id="store-plans"
+              className="scroll-mt-24 rounded-[2rem] border-2 border-[#1F4E5B]/20 bg-white/90 p-5 sm:p-8 shadow-sm space-y-6"
+            >
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-12 h-12 rounded-2xl bg-[#1F4E5B] text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Store className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#EAF2F4] text-[#1F4E5B] text-[10px] font-extrabold uppercase tracking-wider border border-[#1F4E5B]/20">
+                        Panel 01 • Pharmacy &amp; Medical Store Owners
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#0F6E56] text-[10px] font-extrabold">
+                        {defaultTrialDays}-Day Free Trial
+                      </span>
+                    </div>
+                    <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-1">
+                      Pharmacy Store Plans
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-0.5 max-w-2xl">
+                      For medical shops managing POS counter billing, batch &amp; expiry alerts, purchase orders, GRN stock entry, Baki Khata, GST reports &amp; branches.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href={adminUser ? "/admin/billing" : "/setup/wizard"}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0F6E56] hover:bg-[#0b5643] text-white text-xs font-extrabold shrink-0 shadow-xs transition"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{adminUser ? "Manage Store Billing" : `Start ${defaultTrialDays}-Day Store Trial`}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
-            ) : (
-              <div
-                className={`grid grid-cols-1 gap-4 ${
-                  filteredPublicPlans.length === 1
-                    ? "max-w-md mx-auto"
-                    : filteredPublicPlans.length === 2
-                    ? "md:grid-cols-2 max-w-3xl mx-auto"
-                    : filteredPublicPlans.length === 3
-                    ? "md:grid-cols-2 lg:grid-cols-3 max-w-6xl mx-auto"
-                    : "md:grid-cols-2 xl:grid-cols-4"
-                }`}
-              >
-                {filteredPublicPlans.map((plan) => {
-                  const isFreeTrial = plan.code === "FREE_TRIAL" || Number(plan.priceInr) <= 0;
-                  return (
-                    <PlanDetailsCard
-                      key={plan.id ?? plan.code}
-                      plan={plan}
-                      featureRegistry={featureRegistry}
-                      quotaRegistry={quotaRegistry}
-                      compact={true}
-                      showGstNote={!isFreeTrial}
-                      footerSlot={
-                        isFreeTrial ? (
-                          <Link
-                            href={adminUser ? "/admin/billing" : "/setup/wizard"}
-                            className="w-full py-2.5 px-4 rounded-xl bg-[#0F6E56] hover:bg-[#0b5643] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
-                          >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            <span>
-                              {adminUser
-                                ? "Check Trial Status"
-                                : `Start ${plan.trialDays || defaultTrialDays}-Day Free Trial`}
-                            </span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                        ) : adminUser ? (
-                          <Link
-                            href="/admin/billing"
-                            className="w-full py-2.5 px-4 rounded-xl bg-[#1F4E5B] hover:bg-[#163a44] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
-                          >
-                            <CreditCard className="w-3.5 h-3.5" />
-                            <span>Select or Upgrade in Billing</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                        ) : (
-                          <div className="flex flex-col gap-2">
+
+              {/* 3-Step Store Trial Strip */}
+              <div className="bg-gradient-to-r from-[#EAF5F0] via-[#F6F9FB] to-[#EAF2F4] border border-emerald-200/80 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="flex items-start gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-[#0F6E56] text-white text-xs font-black flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <div>
+                    <h4 className="text-xs font-extrabold text-slate-900">Quick Store Setup</h4>
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                      Finish the 4-step setup — your {defaultTrialDays}-day free trial starts right away without any card.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-[#1F4E5B] text-white text-xs font-black flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <div>
+                    <h4 className="text-xs font-extrabold text-slate-900">Use Full Features Free</h4>
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                      Test POS counter billing, batch expiry tracking, Baki Khata, GST reports &amp; portals live.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-[#283566] text-white text-xs font-black flex items-center justify-center shrink-0">
+                    3
+                  </span>
+                  <div>
+                    <h4 className="text-xs font-extrabold text-slate-900">Keep All Your Data Safe</h4>
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                      All medicines, customers &amp; bills stay safe — choose Starter, Growth, or Enterprise anytime.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {plansLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                  {[0, 1, 2, 3].map((idx) => (
+                    <div
+                      key={idx}
+                      className="bg-slate-50 border border-slate-200 rounded-2xl p-5 h-[440px] animate-pulse space-y-3"
+                    />
+                  ))}
+                </div>
+              ) : filteredStorePlans.length === 0 ? (
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">
+                  No Pharmacy Store plans match the selected billing filter.
+                </div>
+              ) : (
+                <div
+                  className={`grid grid-cols-1 gap-4 ${
+                    filteredStorePlans.length === 1
+                      ? "max-w-md mx-auto"
+                      : filteredStorePlans.length === 2
+                      ? "md:grid-cols-2 max-w-3xl mx-auto"
+                      : filteredStorePlans.length === 3
+                      ? "md:grid-cols-2 lg:grid-cols-3"
+                      : "md:grid-cols-2 xl:grid-cols-4"
+                  }`}
+                >
+                  {filteredStorePlans.map((plan) => {
+                    const isFreeTrial = plan.code === "FREE_TRIAL" || Number(plan.priceInr) <= 0;
+                    return (
+                      <PlanDetailsCard
+                        key={plan.id ?? plan.code}
+                        plan={plan}
+                        featureRegistry={featureRegistry}
+                        quotaRegistry={quotaRegistry}
+                        compact={true}
+                        showGstNote={!isFreeTrial}
+                        footerSlot={
+                          isFreeTrial ? (
                             <Link
-                              href="/setup/wizard"
-                              className="w-full py-2.5 px-3.5 rounded-xl bg-[#0F6E56] hover:bg-[#0b5643] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                              href={adminUser ? "/admin/billing" : "/setup/wizard"}
+                              className="w-full py-2.5 px-4 rounded-xl bg-[#0F6E56] hover:bg-[#0b5643] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
                             >
-                              <span>Start {defaultTrialDays}-Day Free Trial</span>
+                              <Sparkles className="w-3.5 h-3.5" />
+                              <span>
+                                {adminUser
+                                  ? "Check Trial Status"
+                                  : `Start ${plan.trialDays || defaultTrialDays}-Day Free Trial`}
+                              </span>
                               <ArrowRight className="w-3.5 h-3.5" />
                             </Link>
+                          ) : adminUser ? (
                             <Link
                               href="/admin/billing"
-                              className="w-full py-2 px-3.5 rounded-xl bg-[#EAF2F4] hover:bg-[#d8e6ea] text-[#1F4E5B] font-extrabold text-[11px] flex items-center justify-center gap-1.5 transition-colors"
+                              className="w-full py-2.5 px-4 rounded-xl bg-[#1F4E5B] hover:bg-[#163a44] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
                             >
-                              <span>Store Login &amp; Subscribe</span>
+                              <CreditCard className="w-3.5 h-3.5" />
+                              <span>Select or Upgrade in Billing</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
                             </Link>
-                          </div>
-                        )
-                      }
-                    />
-                  );
-                })}
+                          ) : (
+                            <div className="flex flex-col gap-2">
+                              <Link
+                                href="/setup/wizard"
+                                className="w-full py-2.5 px-3.5 rounded-xl bg-[#0F6E56] hover:bg-[#0b5643] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                              >
+                                <span>Start {defaultTrialDays}-Day Free Trial</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </Link>
+                              <Link
+                                href="/admin/billing"
+                                className="w-full py-2 px-3.5 rounded-xl bg-[#EAF2F4] hover:bg-[#d8e6ea] text-[#1F4E5B] font-extrabold text-[11px] flex items-center justify-center gap-1.5 transition-colors"
+                              >
+                                <span>Store Login &amp; Subscribe</span>
+                              </Link>
+                            </div>
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Visual Divider Between Panel 1 and Panel 2 */}
+            <div className="flex items-center gap-4 px-2">
+              <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-300 to-indigo-300" />
+              <span className="px-4 py-1.5 rounded-full bg-white border border-indigo-200 text-[#283566] text-[11px] font-extrabold uppercase tracking-wider shadow-2xs">
+                For Medicine Suppliers &amp; Wholesale Distributors
+              </span>
+              <div className="h-px flex-1 bg-gradient-to-l from-transparent via-slate-300 to-indigo-300" />
+            </div>
+
+            {/* PANEL 2: SUPPLIER & DISTRIBUTOR SUBSCRIPTION PLANS */}
+            <div
+              id="supplier-plans"
+              className="scroll-mt-24 rounded-[2rem] border-2 border-[#283566]/25 bg-gradient-to-b from-[#EEF0F8]/75 via-white to-white p-5 sm:p-8 shadow-sm space-y-6"
+            >
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-indigo-200/70 pb-5">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-12 h-12 rounded-2xl bg-[#283566] text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Truck className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full bg-white text-[#283566] text-[10px] font-extrabold uppercase tracking-wider border border-indigo-200">
+                        Panel 02 • Suppliers &amp; Wholesale Distributors
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">
+                        Free ₹0 • Basic ₹499 • Premium ₹999
+                      </span>
+                    </div>
+                    <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-1">
+                      Supplier &amp; Wholesaler Plans
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-0.5 max-w-2xl">
+                      For distributors supplying medical shops — receive orders, send wholesale quotes, manage Digital Khata dues, send 1-click payment reminders, offer 10+1 deals &amp; create staff logins.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href={supplierUser ? "/supplier/billing" : "/supplier/login"}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#283566] hover:bg-[#1e284f] text-white text-xs font-extrabold shrink-0 shadow-xs transition"
+                >
+                  <Truck className="w-3.5 h-3.5" />
+                  <span>{supplierUser ? "Manage Supplier Billing" : "Join Free as Distributor (₹0)"}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
-            )}
+
+              {/* 3-Step Supplier Onboarding Strip */}
+              <div className="bg-white/90 border border-indigo-200/80 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="flex items-start gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-[#283566] text-white text-xs font-black flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <div>
+                    <h4 className="text-xs font-extrabold text-slate-900">Free Distributor Join (₹0)</h4>
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                      Register free in 1 minute without any card — view pharmacy POs, send your rates &amp; update delivery challans.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-indigo-700 text-white text-xs font-black flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <div>
+                    <h4 className="text-xs font-extrabold text-slate-900">Connect Pharmacies in 1 Click</h4>
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                      Share your Invite Code with medical shops so orders, GRN batch numbers &amp; Khata dues stay 100% synced.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-[#0F6E56] text-white text-xs font-black flex items-center justify-center shrink-0">
+                    3
+                  </span>
+                  <div>
+                    <h4 className="text-xs font-extrabold text-slate-900">Upgrade for Khata, Offers &amp; Team</h4>
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                      Pick Basic (₹499/mo) or Premium (₹999/mo) anytime for Digital Khata, Payment Reminders, Returns &amp; Staff Logins.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {plansLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-6xl mx-auto">
+                  {[0, 1, 2].map((idx) => (
+                    <div
+                      key={idx}
+                      className="bg-white border border-indigo-100 rounded-2xl p-5 h-[440px] animate-pulse space-y-3"
+                    />
+                  ))}
+                </div>
+              ) : filteredSupplierPlans.length === 0 ? (
+                <div className="bg-white border border-indigo-200 rounded-2xl p-8 text-center text-sm text-slate-500">
+                  No Supplier plans match the selected billing filter.
+                </div>
+              ) : (
+                <div
+                  className={`grid grid-cols-1 gap-5 ${
+                    filteredSupplierPlans.length === 1
+                      ? "max-w-md mx-auto"
+                      : filteredSupplierPlans.length === 2
+                      ? "md:grid-cols-2 max-w-3xl mx-auto"
+                      : "md:grid-cols-2 lg:grid-cols-3 max-w-6xl mx-auto"
+                  }`}
+                >
+                  {filteredSupplierPlans.map((plan) => {
+                    const isFree = Number(plan.priceInr) <= 0;
+                    const supFooter = isFree ? (
+                      <Link
+                        href={supplierUser ? "/supplier/dashboard" : "/supplier/login"}
+                        className="w-full py-2.5 px-4 rounded-xl bg-[#283566] hover:bg-[#1e284f] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                      >
+                        <Truck className="w-3.5 h-3.5" />
+                        <span>{supplierUser ? "Open Supplier Portal" : "Join Free Forever (₹0)"}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    ) : supplierUser ? (
+                      <Link
+                        href="/supplier/billing"
+                        className="w-full py-2.5 px-4 rounded-xl bg-[#283566] hover:bg-[#1e284f] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>Subscribe or Upgrade Now</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        <Link
+                          href="/supplier/login"
+                          className="w-full py-2.5 px-3.5 rounded-xl bg-[#283566] hover:bg-[#1e284f] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                        >
+                          <span>Create Supplier Account</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                        <Link
+                          href="/supplier/billing"
+                          className="w-full py-2 px-3.5 rounded-xl bg-[#EEF0F8] hover:bg-indigo-100 text-[#283566] font-extrabold text-[11px] flex items-center justify-center gap-1.5 transition-colors"
+                        >
+                          <span>Already Signed Up? Go to Billing</span>
+                        </Link>
+                      </div>
+                    );
+
+                    return (
+                      <PlanDetailsCard
+                        key={plan.id ?? plan.code}
+                        plan={plan}
+                        featureRegistry={supplierFeatureRegistry}
+                        quotaRegistry={supplierQuotaRegistry}
+                        compact={true}
+                        showGstNote={!isFree}
+                        footerSlot={supFooter}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </section>
 
           {/* Section 3: Store-Level Team Roles (Strictly Store-Scoped — Zero Super Admin / CEO info) */}

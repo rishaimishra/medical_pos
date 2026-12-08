@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db-transaction";
 import { verifyAdminRequest } from "@/lib/auth";
 import { logAudit, getClientIp } from "@/lib/audit";
 import { hasPermission } from "@/lib/rbac";
-import { checkStoreQuota, resolveSupplierEntitlements } from "@/lib/entitlements";
+import { checkStoreQuota, invalidateSupplierEntitlements, resolveSupplierEntitlements } from "@/lib/entitlements";
 
 function isValidPhone(phone: string): boolean {
   const digits = phone.replace(/\D/g, "");
@@ -483,10 +483,30 @@ export async function PUT(req: NextRequest) {
     // Approve or decline a distributor's connection request
     if (body.action === "approve_join" || body.action === "reject_join") {
       const nextStatus = body.action === "approve_join" ? "linked" : "unlinked";
+      if (nextStatus === "linked" && existing.supplierAccountId && existing.connectionStatus !== "linked") {
+        const [supEnt, linkedCount] = await Promise.all([
+          resolveSupplierEntitlements(existing.supplierAccountId),
+          prisma.supplier.count({
+            where: { supplierAccountId: existing.supplierAccountId, connectionStatus: "linked" },
+          }),
+        ]);
+        if (supEnt.limits.maxConnectedStores !== -1 && linkedCount >= supEnt.limits.maxConnectedStores) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: `${existing.name} has reached their distributor plan limit (${linkedCount}/${supEnt.limits.maxConnectedStores} connected pharmacies). Ask them to upgrade under Plan & Billing first.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
       const updatedJoin = await prisma.supplier.update({
         where: { id },
         data: { connectionStatus: nextStatus },
       });
+      if (existing.supplierAccountId) {
+        invalidateSupplierEntitlements(existing.supplierAccountId);
+      }
       await logAudit({
         storeId: auth.session.storeId ?? null,
         userId: auth.session.userId,

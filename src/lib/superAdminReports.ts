@@ -94,6 +94,8 @@ export async function queryCeoBiReports(filters: CeoReportFilters = {}) {
     creditSales,
     closingGroups,
     discountGroups,
+    supplierSubscriptions,
+    allSupplierPayments,
   ] = await Promise.all([
     prisma.platformConfig.findFirst({ orderBy: { id: "asc" } }),
     prisma.settings.findMany({
@@ -279,6 +281,17 @@ export async function queryCeoBiReports(filters: CeoReportFilters = {}) {
       where: { storeId: { not: null }, active: true },
       _count: { _all: true },
     }),
+    prisma.supplierSubscription.findMany({
+      orderBy: [{ id: "asc" }],
+      include: { plan: true },
+    }),
+    prisma.supplierSubscriptionPayment.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        supplierAccount: { select: { id: true, companyName: true, gstNo: true } },
+        plan: { select: { id: true, code: true, name: true } },
+      },
+    }),
   ]);
 
   // Last sale date per batch (for 60/90/180d dead stock identification)
@@ -298,7 +311,7 @@ export async function queryCeoBiReports(filters: CeoReportFilters = {}) {
   const branchMap = new Map(branches.map((b) => [b.id, b]));
   const storeMap = new Map(stores.map((s) => [s.id, s]));
 
-  // Latest active/open/most-recent subscription per store
+  // Latest active/open/most-recent subscription per store & per supplier distributor
   const subsByStore = new Map<number, typeof subscriptions>();
   const latestSubByStore = new Map<number, (typeof subscriptions)[number]>();
   for (const s of subscriptions) {
@@ -306,6 +319,15 @@ export async function queryCeoBiReports(filters: CeoReportFilters = {}) {
     arr.push(s);
     subsByStore.set(s.storeId, arr);
     latestSubByStore.set(s.storeId, s); // ascending order => last write wins (latest id)
+  }
+
+  const subsBySupplier = new Map<number, typeof supplierSubscriptions>();
+  const latestSubBySupplier = new Map<number, (typeof supplierSubscriptions)[number]>();
+  for (const s of supplierSubscriptions) {
+    const arr = subsBySupplier.get(s.supplierAccountId) || [];
+    arr.push(s);
+    subsBySupplier.set(s.supplierAccountId, arr);
+    latestSubBySupplier.set(s.supplierAccountId, s);
   }
 
   // --------------------------------------------------------------------------
@@ -398,13 +420,68 @@ export async function queryCeoBiReports(filters: CeoReportFilters = {}) {
       endingMrr += activeMrrAtEnd;
     }
 
+    for (const [, list] of subsBySupplier.entries()) {
+      const paidList = list.filter((sub) => Number(sub.plan.priceInr) > 0);
+      if (paidList.length === 0) continue;
+
+      let activeMrrAtEnd = 0;
+      for (let i = 0; i < paidList.length; i++) {
+        const sub = paidList[i];
+        const subMrr = normalizeMonthlyMrr(
+          Number(sub.plan.priceInr),
+          sub.plan.billingCycle,
+          sub.plan.intervalCount
+        );
+        const startTs = sub.currentPeriodStart || sub.createdAt;
+        const endTs = sub.currentPeriodEnd;
+        const st = sub.status.toLowerCase();
+
+        if (startTs >= mStart && startTs <= mEnd && st !== "created") {
+          const prevSub = i > 0 ? paidList[i - 1] : null;
+          if (!prevSub) {
+            newMrr += subMrr;
+          } else {
+            const prevMrr = normalizeMonthlyMrr(
+              Number(prevSub.plan.priceInr),
+              prevSub.plan.billingCycle,
+              prevSub.plan.intervalCount
+            );
+            if (subMrr > prevMrr) expansionMrr += subMrr - prevMrr;
+            else if (subMrr < prevMrr) churnedMrr += prevMrr - subMrr;
+          }
+        }
+
+        const nextSub = i < paidList.length - 1 ? paidList[i + 1] : null;
+        const nextStart = nextSub ? nextSub.currentPeriodStart || nextSub.createdAt : null;
+        const isLastOrNotRenewed = i === paidList.length - 1;
+        if (
+          isLastOrNotRenewed &&
+          ["cancelled", "expired", "suspended"].includes(st) &&
+          (sub.cancelledAt || sub.updatedAt) >= mStart &&
+          (sub.cancelledAt || sub.updatedAt) <= mEnd
+        ) {
+          churnedMrr += subMrr;
+        }
+
+        const terminatedBeforeEnd =
+          (st === "cancelled" && (sub.cancelledAt || sub.updatedAt) <= mEnd) ||
+          (st === "suspended" && sub.updatedAt <= mEnd) ||
+          (st === "expired" && !nextSub && sub.updatedAt <= mEnd) ||
+          Boolean(nextStart && nextStart <= mEnd);
+        if (startTs <= mEnd && endTs >= mEnd && st !== "created" && !terminatedBeforeEnd) {
+          activeMrrAtEnd = subMrr;
+        }
+      }
+      endingMrr += activeMrrAtEnd;
+    }
+
     let taxableRevenue = 0;
     let gstCollected = 0;
     let totalCollected = 0;
     let refundedAmount = 0;
     let paymentsCount = 0;
 
-    for (const p of allPayments) {
+    for (const p of [...allPayments, ...allSupplierPayments]) {
       const ts = p.paidAt || p.createdAt;
       if (ts < mStart || ts > mEnd) continue;
       if (p.status === "captured") {
@@ -436,12 +513,20 @@ export async function queryCeoBiReports(filters: CeoReportFilters = {}) {
   // --------------------------------------------------------------------------
   // 3.9.1B: Plan Tier Distribution & Conversion Analysis
   // --------------------------------------------------------------------------
-  const totalCurrentMrr = Array.from(latestSubByStore.entries()).reduce((sum, [sId, sub]) => {
+  const totalStoreMrr = Array.from(latestSubByStore.entries()).reduce((sum, [sId, sub]) => {
     if (!storeMap.has(sId)) return sum;
     const isOpen = sub.status === "active" && (!sub.currentPeriodEnd || sub.currentPeriodEnd >= now);
     if (!isOpen || Number(sub.plan.priceInr) <= 0) return sum;
     return sum + normalizeMonthlyMrr(Number(sub.plan.priceInr), sub.plan.billingCycle, sub.plan.intervalCount);
   }, 0);
+
+  const totalSupplierMrr = Array.from(latestSubBySupplier.values()).reduce((sum, sub) => {
+    const isOpen = sub.status === "active" && (!sub.currentPeriodEnd || sub.currentPeriodEnd >= now);
+    if (!isOpen || Number(sub.plan.priceInr) <= 0) return sum;
+    return sum + normalizeMonthlyMrr(Number(sub.plan.priceInr), sub.plan.billingCycle, sub.plan.intervalCount);
+  }, 0);
+
+  const totalCurrentMrr = totalStoreMrr + totalSupplierMrr;
 
   const planTierBreakdown = plans.map((plan) => {
     let subscriberCount = 0;
@@ -451,8 +536,12 @@ export async function queryCeoBiReports(filters: CeoReportFilters = {}) {
     let convertedFromTrial = 0;
     let everTrialOrPlan = 0;
 
-    for (const [sId, list] of subsByStore.entries()) {
-      if (!storeMap.has(sId)) continue;
+    const sourceEntries =
+      plan.planScope === "supplier"
+        ? Array.from(subsBySupplier.entries())
+        : Array.from(subsByStore.entries()).filter(([sId]) => storeMap.has(sId));
+
+    for (const [, list] of sourceEntries) {
       const latest = list[list.length - 1];
       if (!latest) continue;
 
@@ -508,6 +597,13 @@ export async function queryCeoBiReports(filters: CeoReportFilters = {}) {
     return ts >= startBound && ts <= endBound;
   });
 
+  const periodSupplierPayments = allSupplierPayments.filter((p) => {
+    const ts = p.paidAt || p.createdAt;
+    return ts >= startBound && ts <= endBound;
+  });
+
+  const allPeriodSaasPayments = [...periodPayments, ...periodSupplierPayments];
+
   let taxCapturedSubtotal = 0;
   let taxCapturedGst = 0;
   let taxCapturedTotal = 0;
@@ -521,7 +617,7 @@ export async function queryCeoBiReports(filters: CeoReportFilters = {}) {
   let offlineCapturedTotal = 0;
   const byMethodMap = new Map<string, { method: string; count: number; total: number }>();
 
-  for (const p of periodPayments) {
+  for (const p of allPeriodSaasPayments) {
     if (p.status === "captured") {
       capturedCount++;
       taxCapturedSubtotal += Number(p.amountSubtotal);
@@ -1355,22 +1451,42 @@ export async function queryCeoBiReports(filters: CeoReportFilters = {}) {
     featureAdoption,
     storageFootprint,
     upsellAndChurnRows,
-    paymentsLedger: periodPayments.slice(0, 500).map((p) => ({
-      invoiceNo: p.invoiceNo,
-      storeId: p.storeId,
-      storeName: p.store?.storeName || `Store #${p.storeId}`,
-      storeGst: p.store?.storeGst || null,
-      planCode: p.plan?.code || "",
-      planName: p.plan?.name || "",
-      paymentType: p.paymentType,
-      paymentMethod: p.paymentMethod || "razorpay",
-      status: p.status,
-      amountSubtotal: Number(p.amountSubtotal),
-      gstPercent: Number(p.gstPercent),
-      gstAmount: Number(p.gstAmount),
-      totalAmount: Number(p.totalAmount),
-      paidAt: (p.paidAt || p.createdAt).toISOString(),
-    })),
+    paymentsLedger: [
+      ...periodPayments.map((p) => ({
+        invoiceNo: p.invoiceNo,
+        storeId: p.storeId,
+        storeName: p.store?.storeName || `Store #${p.storeId}`,
+        storeGst: p.store?.storeGst || null,
+        planCode: p.plan?.code || "",
+        planName: p.plan?.name || "",
+        paymentType: p.paymentType,
+        paymentMethod: p.paymentMethod || "razorpay",
+        status: p.status,
+        amountSubtotal: Number(p.amountSubtotal),
+        gstPercent: Number(p.gstPercent),
+        gstAmount: Number(p.gstAmount),
+        totalAmount: Number(p.totalAmount),
+        paidAt: (p.paidAt || p.createdAt).toISOString(),
+      })),
+      ...periodSupplierPayments.map((p) => ({
+        invoiceNo: p.invoiceNo,
+        storeId: p.supplierAccountId,
+        storeName: `${p.supplierAccount?.companyName || `Distributor #${p.supplierAccountId}`} (Distributor)`,
+        storeGst: p.supplierAccount?.gstNo || null,
+        planCode: p.plan?.code || "",
+        planName: p.plan?.name || "",
+        paymentType: p.paymentType,
+        paymentMethod: p.paymentMethod || "razorpay",
+        status: p.status,
+        amountSubtotal: Number(p.amountSubtotal),
+        gstPercent: Number(p.gstPercent),
+        gstAmount: Number(p.gstAmount),
+        totalAmount: Number(p.totalAmount),
+        paidAt: (p.paidAt || p.createdAt).toISOString(),
+      })),
+    ]
+      .sort((a, b) => b.paidAt.localeCompare(a.paidAt))
+      .slice(0, 500),
     filterOptions: {
       states: statesSet,
       cities: citiesSet,

@@ -763,31 +763,38 @@ export async function resolveSupplierEntitlements(
     Number(sub.plan.priceInr) > 0 &&
     subStatus === "active" &&
     sub.currentPeriodEnd < now &&
-    sub.billingMode === "razorpay_order";
+    (sub.billingMode === "razorpay_order" || sub.billingMode === "manual_grant");
 
-  const isReadOnlyLocked =
+  const isExpiredOrRevoked =
     hardSuspended ||
     subStatus === "expired" ||
     subStatus === "suspended" ||
     isCancelledPastEnd ||
-    isGraceExpired;
+    isGraceExpired ||
+    isPeriodExpired;
 
-  // If paid plan expired or cancelled, fall back to Free fulfillment features unless account is suspended
+  const freeFallbackFeatures = freePlanRow
+    ? parseSupplierFeaturesJson(freePlanRow.featuresJson)
+    : { ...freeDef.features };
+  const freeFallbackLimits: SupplierPlanQuotaLimits = {
+    maxConnectedStores: freePlanRow?.maxConnectedStores ?? freeDef.maxConnectedStores,
+    maxSupplierStaff: freePlanRow?.maxSupplierStaff ?? freeDef.maxSupplierStaff,
+    maxCatalogSkus: freePlanRow?.maxCatalogSkus ?? freeDef.maxCatalogSkus,
+    maxMonthlyOrders: freePlanRow?.maxMonthlyOrders ?? freeDef.maxMonthlyOrders,
+    maxActiveSchemes: freePlanRow?.maxActiveSchemes ?? freeDef.maxActiveSchemes,
+  };
+
+  // Hard-suspended accounts lose all features; expired or grace-period accounts fall back cleanly to Free fulfillment features
   let effectiveFeatures: SupplierPlanFeatureFlags = { ...mergedFeatures };
   let effectiveLimits: SupplierPlanQuotaLimits = { ...mergedLimits };
   if (hardSuspended) {
     effectiveFeatures = buildEmptySupplierFeatureFlags(false);
-  } else if (isReadOnlyLocked || isInGrace || isPeriodExpired) {
-    effectiveFeatures = buildEmptySupplierFeatureFlags(false);
-    effectiveLimits = {
-      maxConnectedStores: freePlanRow?.maxConnectedStores ?? freeDef.maxConnectedStores,
-      maxSupplierStaff: freePlanRow?.maxSupplierStaff ?? freeDef.maxSupplierStaff,
-      maxCatalogSkus: freePlanRow?.maxCatalogSkus ?? freeDef.maxCatalogSkus,
-      maxMonthlyOrders: freePlanRow?.maxMonthlyOrders ?? freeDef.maxMonthlyOrders,
-      maxActiveSchemes: freePlanRow?.maxActiveSchemes ?? freeDef.maxActiveSchemes,
-    };
+  } else if (isExpiredOrRevoked || isInGrace) {
+    effectiveFeatures = freeFallbackFeatures;
+    effectiveLimits = freeFallbackLimits;
   }
 
+  const downgradedToFree = !hardSuspended && isExpiredOrRevoked;
   const graceDaysRemaining =
     isInGrace && sub.graceEndsAt && !isGraceExpired
       ? diffWholeDaysCeil(sub.graceEndsAt, now)
@@ -800,15 +807,15 @@ export async function resolveSupplierEntitlements(
     accountStatus,
     suspensionReason,
     subscriptionId: sub.id,
-    subscriptionStatus: isReadOnlyLocked ? "expired" : subStatus,
-    planId: sub.plan.id,
-    planCode: sub.plan.code,
-    planName: sub.plan.name,
-    billingCycle: sub.plan.billingCycle,
+    subscriptionStatus: isExpiredOrRevoked ? "expired" : subStatus,
+    planId: downgradedToFree ? (freePlanRow?.id ?? sub.plan.id) : sub.plan.id,
+    planCode: downgradedToFree ? (freePlanRow?.code ?? freeDef.code) : sub.plan.code,
+    planName: downgradedToFree ? (freePlanRow?.name ?? freeDef.name) : sub.plan.name,
+    billingCycle: downgradedToFree ? (freePlanRow?.billingCycle ?? freeDef.billingCycle) : sub.plan.billingCycle,
     currentPeriodEnd: sub.currentPeriodEnd.toISOString(),
     graceEndsAt: sub.graceEndsAt?.toISOString() || null,
     graceDaysRemaining,
-    inGracePeriod: isInGrace && !isReadOnlyLocked,
+    inGracePeriod: isInGrace && !isExpiredOrRevoked,
     isReadOnlyLocked: hardSuspended,
     features: effectiveFeatures,
     limits: effectiveLimits,

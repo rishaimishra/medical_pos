@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "sync:razorpay": "tsx --env-file=.env scripts/sync-razorpay-plans.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

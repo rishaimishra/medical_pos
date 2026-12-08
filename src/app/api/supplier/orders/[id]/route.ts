@@ -3,7 +3,7 @@ import { prisma, runInTransaction } from "@/lib/db-transaction";
 import { verifySupplierRequest } from "@/lib/auth";
 import { logAudit, logSupplierAudit, getClientIp } from "@/lib/audit";
 import { sendSupplierPoEmail } from "@/lib/email";
-import { requireSupplierFeature } from "@/lib/entitlements";
+import { checkSupplierQuota, requireSupplierFeature } from "@/lib/entitlements";
 import { getLinkedStoreSupplierContext } from "@/lib/supplierAccount";
 
 /**
@@ -116,6 +116,13 @@ export async function PUT(
         { success: false, message: `Cannot modify prices for order with status '${po.status}'.` },
         { status: 400 }
       );
+    }
+
+    if (po.status === "pending") {
+      const orderQuota = await checkSupplierQuota(auth.session.supplierAccountId, "maxMonthlyOrders", {
+        incrementBy: 0,
+      });
+      if (!orderQuota.allowed && orderQuota.response) return orderQuota.response;
     }
 
     const body = await req.json();
@@ -306,6 +313,13 @@ export async function PATCH(
         },
         { status: 400 }
       );
+    }
+
+    if (po.status === "confirmed") {
+      const orderQuota = await checkSupplierQuota(auth.session.supplierAccountId, "maxMonthlyOrders", {
+        incrementBy: 0,
+      });
+      if (!orderQuota.allowed && orderQuota.response) return orderQuota.response;
     }
 
     const hasPreDispatchBatchData = dispatchItems.some(

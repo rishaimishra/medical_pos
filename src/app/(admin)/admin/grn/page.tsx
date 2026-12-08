@@ -121,7 +121,7 @@ function GRNDeskContent() {
               previouslyReceived: it.receivedQty,
               remainingQty: remaining,
               receivedQty: it.dispatchedQty > 0 ? Math.min(remaining, it.dispatchedQty) : remaining, // Pre-fill from supplier dispatch
-              bonusQty: it.bonusQty || 0,
+              bonusQty: it.receivedQty === 0 ? it.bonusQty || 0 : 0,
               batchNo: it.batchNo || `B-${datePrefix}-${randomSuffix}`,
               expiryDate: it.expiryDate
                 ? new Date(it.expiryDate).toISOString().slice(0, 10)

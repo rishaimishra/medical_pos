@@ -35,6 +35,9 @@ export async function GET(req: NextRequest) {
         payments: {
           select: { amount: true },
         },
+        creditNotes: {
+          select: { amount: true },
+        },
       },
     });
 
@@ -52,16 +55,18 @@ export async function GET(req: NextRequest) {
       "Total POs",
       "Total Purchased (INR)",
       "Total Paid (INR)",
+      "Return Credits (INR)",
       "Outstanding Balance (INR)",
       "Created Date",
     ];
 
     const rows = suppliers.map((sup) => {
       const totalPurchased = sup.purchaseOrders
-        .filter((po) => po.status !== "cancelled" && po.status !== "draft")
+        .filter((po) => ["confirmed", "shipped", "received"].includes(po.status))
         .reduce((sum, po) => sum + Number(po.total || 0), 0);
       const totalPaid = sup.payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-      const balance = Math.max(0, totalPurchased - totalPaid);
+      const totalCredits = (sup.creditNotes || []).reduce((sum, c) => sum + Number(c.amount || 0), 0);
+      const balance = Math.max(0, totalPurchased - totalPaid - totalCredits);
 
       const escape = (val: any) => {
         if (val === null || val === undefined) return '""';
@@ -83,6 +88,7 @@ export async function GET(req: NextRequest) {
         sup._count.purchaseOrders,
         totalPurchased.toFixed(2),
         totalPaid.toFixed(2),
+        totalCredits.toFixed(2),
         balance.toFixed(2),
         escape(sup.createdAt.toISOString().slice(0, 10)),
       ].join(",");

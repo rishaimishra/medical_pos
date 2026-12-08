@@ -73,18 +73,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const plan = await prisma.subscriptionPlan.findUnique({ where: { id: planId } });
+    const [plan, account] = await Promise.all([
+      prisma.subscriptionPlan.findUnique({ where: { id: planId } }),
+      prisma.supplierAccount.findUnique({
+        where: { id: supplierAccountId },
+        select: { id: true, accountStatus: true },
+      }),
+    ]);
+
     if (!plan || plan.planScope !== "supplier") {
       return NextResponse.json({ success: false, message: "Distributor plan not found." }, { status: 404 });
+    }
+    if (!account || account.accountStatus === "suspended" || account.accountStatus === "archived") {
+      return NextResponse.json(
+        { success: false, message: "Your distributor account is currently paused. Please contact support." },
+        { status: 403 }
+      );
     }
 
     if (orderId) {
       const orderPayment = await prisma.supplierSubscriptionPayment.findFirst({
         where: { razorpayOrderId: orderId },
       });
-      if (orderPayment && (orderPayment.supplierAccountId !== supplierAccountId || orderPayment.planId !== plan.id)) {
+      if (
+        !orderPayment ||
+        orderPayment.supplierAccountId !== supplierAccountId ||
+        orderPayment.planId !== plan.id
+      ) {
         return NextResponse.json(
-          { success: false, message: "Payment order does not match your account or selected plan." },
+          { success: false, message: "Payment order record not found or does not match your selected plan." },
           { status: 400 }
         );
       }

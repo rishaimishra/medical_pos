@@ -685,6 +685,8 @@ export default function SuppliersPage() {
                               if (j.success) {
                                 showToast(j.message);
                                 fetchSuppliers();
+                              } else {
+                                showToast(j.message || "Could not approve distributor connection.", "error");
                               }
                             }}
                             className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold cursor-pointer"
@@ -703,6 +705,8 @@ export default function SuppliersPage() {
                               if (j.success) {
                                 showToast(j.message);
                                 fetchSuppliers();
+                              } else {
+                                showToast(j.message || "Could not decline request.", "error");
                               }
                             }}
                             className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer"

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifySuperAdminRequest } from "@/lib/auth";
 import { getClientIp, logPlatformAudit } from "@/lib/audit";
-import { invalidateStoreEntitlements } from "@/lib/entitlements";
+import { invalidateStoreEntitlements, invalidateSupplierEntitlements } from "@/lib/entitlements";
 import {
   reconcileAllPlansWithRazorpay,
   syncPlanToRazorpay,
@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
 
       const result = await syncPlanToRazorpay(planId);
       invalidateStoreEntitlements();
+      invalidateSupplierEntitlements();
 
       await logPlatformAudit({
         platformUserId: auth.session.platformUserId,
@@ -56,6 +57,7 @@ export async function POST(req: NextRequest) {
     if (action === "reconcile_all") {
       const report = await reconcileAllPlansWithRazorpay();
       invalidateStoreEntitlements();
+      invalidateSupplierEntitlements();
 
       await logPlatformAudit({
         platformUserId: auth.session.platformUserId,

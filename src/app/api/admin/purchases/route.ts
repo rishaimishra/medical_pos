@@ -242,6 +242,15 @@ export async function POST(req: NextRequest) {
     if (!supplier || (userStoreId && supplier.storeId !== userStoreId)) {
       return NextResponse.json({ success: false, message: "Selected supplier not found" }, { status: 404 });
     }
+    if (supplier.supplierAccountId && supplier.connectionStatus !== "linked") {
+      const statusMsg =
+        supplier.connectionStatus === "pending_store_approval"
+          ? `Please approve '${supplier.name}' under Suppliers before creating a Purchase Order.`
+          : supplier.connectionStatus === "pending_supplier_approval"
+          ? `Waiting for '${supplier.name}' to accept your pharmacy connection invite before orders can be sent.`
+          : `'${supplier.name}' is currently disconnected. Re-connect under Suppliers before raising a Purchase Order.`;
+      return NextResponse.json({ success: false, message: statusMsg }, { status: 400 });
+    }
 
     if (items.length === 0) {
       return NextResponse.json({ success: false, message: "Purchase order must contain at least one medicine item" }, { status: 400 });

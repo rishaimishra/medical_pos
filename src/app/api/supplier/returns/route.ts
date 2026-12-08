@@ -171,34 +171,52 @@ export async function PATCH(req: NextRequest) {
         return { claim: updated, creditNote: null };
       }
 
-      // Approve return claim: deduct store batch quantities atomically & issue Credit Note
-      if (!existingClaim.stockDeducted) {
-        for (const item of existingClaim.items) {
-          if (!item.batchId) continue;
+      // Approve return claim: deduct store batch quantities atomically & issue Credit Note matching actual stock settled
+      let actualSettledTotal = 0;
+      for (const item of existingClaim.items) {
+        let settledQty = Math.max(0, item.quantity);
+        if (item.batchId && !existingClaim.stockDeducted) {
           const batch = await tx.batch.findUnique({ where: { id: item.batchId } });
-          if (!batch) continue;
-          const deductQty = Math.min(batch.quantity, Math.max(0, item.quantity));
-          if (deductQty <= 0) continue;
+          if (!batch) {
+            settledQty = 0;
+          } else {
+            const deductQty = Math.min(batch.quantity, settledQty);
+            settledQty = deductQty;
+            if (deductQty > 0) {
+              const newQty = batch.quantity - deductQty;
+              await tx.batch.update({
+                where: { id: batch.id },
+                data: { quantity: newQty },
+              });
 
-          const newQty = batch.quantity - deductQty;
-          await tx.batch.update({
-            where: { id: batch.id },
-            data: { quantity: newQty },
-          });
-
-          await tx.stockAdjustment.create({
-            data: {
-              batchId: batch.id,
-              medicineId: batch.medicineId,
-              branchId: batch.branchId,
-              type: "remove",
-              quantity: deductQty,
-              reason: `Returned to Distributor (${existingClaim.claimNumber})`,
-              oldQty: batch.quantity,
-              newQty,
-            },
+              await tx.stockAdjustment.create({
+                data: {
+                  batchId: batch.id,
+                  medicineId: batch.medicineId,
+                  branchId: batch.branchId,
+                  type: "remove",
+                  quantity: deductQty,
+                  reason: `Returned to Distributor (${existingClaim.claimNumber})`,
+                  oldQty: batch.quantity,
+                  newQty,
+                },
+              });
+            }
+          }
+        }
+        const lineSettledAmount = Number((settledQty * Number(item.unitPrice || 0)).toFixed(2));
+        if (settledQty !== item.quantity) {
+          await tx.supplierReturnClaimItem.update({
+            where: { id: item.id },
+            data: { quantity: settledQty, totalPrice: lineSettledAmount },
           });
         }
+        actualSettledTotal += lineSettledAmount;
+      }
+
+      actualSettledTotal = Number(actualSettledTotal.toFixed(2));
+      if (actualSettledTotal <= 0) {
+        throw new Error("No available batch stock remains at the pharmacy to settle this return claim.");
       }
 
       const creditNoteNo = `CN-${existingClaim.claimNumber}`;
@@ -209,7 +227,7 @@ export async function PATCH(req: NextRequest) {
           storeId: existingClaim.storeId,
           supplierId: existingClaim.supplierId,
           supplierAccountId: auth.session!.supplierAccountId,
-          amount: existingClaim.totalAmount,
+          amount: actualSettledTotal,
           notes: supplierNotes || `Credit Note for approved return (${existingClaim.claimNumber})`,
         },
       });
@@ -219,6 +237,7 @@ export async function PATCH(req: NextRequest) {
         data: {
           status: "settled",
           stockDeducted: true,
+          totalAmount: actualSettledTotal,
           supplierNotes,
           resolvedAt: new Date(),
         },
@@ -231,19 +250,21 @@ export async function PATCH(req: NextRequest) {
           supplierName: companyName,
           senderEmail: auth.session!.email,
           subject: `Return Approved & Credit Note ${creditNoteNo} Issued`,
-          message: `Approved your return claim ${existingClaim.claimNumber} and credited ₹${Number(existingClaim.totalAmount).toFixed(2)} against your account balance.${supplierNotes ? `\nNote: ${supplierNotes}` : ""}`,
+          message: `Approved your return claim ${existingClaim.claimNumber} and credited ₹${actualSettledTotal.toFixed(2)} against your account balance.${supplierNotes ? `\nNote: ${supplierNotes}` : ""}`,
           direction: "in",
           status: "unread",
         },
       });
 
-      return { claim: updatedClaim, creditNote };
+      return { claim: updatedClaim, creditNote, settledAmount: actualSettledTotal };
     });
+
+    const resolvedAmount = Number(result.settledAmount ?? existingClaim.totalAmount);
 
     if (existingClaim.store?.storeEmail) {
       const subject =
         action === "approve"
-          ? `Return ${existingClaim.claimNumber} Approved — Credit Note ₹${Number(existingClaim.totalAmount).toFixed(2)}`
+          ? `Return ${existingClaim.claimNumber} Approved — Credit Note ₹${resolvedAmount.toFixed(2)}`
           : `Return ${existingClaim.claimNumber} Declined`;
       sendEmail({
         to: existingClaim.store.storeEmail,
@@ -263,7 +284,7 @@ export async function PATCH(req: NextRequest) {
       entityId: existingClaim.id,
       details: {
         claimNumber: existingClaim.claimNumber,
-        amount: Number(existingClaim.totalAmount),
+        amount: resolvedAmount,
         creditNoteNo: result.creditNote?.creditNoteNo || null,
       },
       ipAddress: getClientIp(req),
@@ -273,7 +294,7 @@ export async function PATCH(req: NextRequest) {
       success: true,
       message:
         action === "approve"
-          ? `Return approved! Credit Note ${result.creditNote?.creditNoteNo} for ₹${Number(existingClaim.totalAmount).toFixed(2)} reduced from pharmacy balance.`
+          ? `Return approved! Credit Note ${result.creditNote?.creditNoteNo} for ₹${resolvedAmount.toFixed(2)} reduced from pharmacy balance.`
           : "Return claim declined and pharmacy notified.",
       ...result,
     });

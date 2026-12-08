@@ -3,6 +3,7 @@ import { prisma, runInTransaction } from "@/lib/db-transaction";
 import { verifyAdminRequest } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { getClientIp, logAudit } from "@/lib/audit";
+import { checkStoreQuota, invalidateSupplierEntitlements, resolveSupplierEntitlements } from "@/lib/entitlements";
 
 /**
  * Store Admin API to read connected Distributor Price List & Bonus Offers,
@@ -76,7 +77,7 @@ export async function GET(req: NextRequest) {
         ];
       }
 
-      const [distributors, rfqs] = await Promise.all([
+      const [rawDistributors, rfqs] = await Promise.all([
         prisma.supplierAccount.findMany({
           where,
           select: {
@@ -92,7 +93,7 @@ export async function GET(req: NextRequest) {
             _count: { select: { catalogItems: true } },
           },
           orderBy: { companyName: "asc" },
-          take: 40,
+          take: 60,
         }),
         storeId
           ? prisma.supplierRfq.findMany({
@@ -112,6 +113,17 @@ export async function GET(req: NextRequest) {
             })
           : Promise.resolve([]),
       ]);
+
+      const resolvedEntries = await Promise.all(
+        rawDistributors.map(async (d) => ({
+          d,
+          ent: await resolveSupplierEntitlements(d.id),
+        }))
+      );
+      const distributors = resolvedEntries
+        .filter(({ ent }) => ent.features.supplierDirectoryAndRfqs && !ent.isReadOnlyLocked)
+        .map(({ d }) => d)
+        .slice(0, 40);
 
       return NextResponse.json({ success: true, distributors, rfqs });
     }
@@ -204,6 +216,33 @@ export async function POST(req: NextRequest) {
       const quoteId = parseInt(String(body.quoteId || ""), 10);
       if (isNaN(quoteId)) {
         return NextResponse.json({ success: false, message: "Valid quote id is required." }, { status: 400 });
+      }
+
+      const preQuote = await prisma.supplierRfqQuote.findUnique({
+        where: { id: quoteId },
+        include: { rfq: true },
+      });
+      if (!preQuote || preQuote.rfq.storeId !== storeId) {
+        return NextResponse.json({ success: false, message: "Price quote not found for this pharmacy." }, { status: 404 });
+      }
+      if (preQuote.rfq.status !== "open") {
+        return NextResponse.json({ success: false, message: "A quote has already been accepted for this Price Request." }, { status: 400 });
+      }
+
+      const [existingSupForStore, existingMed] = await Promise.all([
+        prisma.supplier.findFirst({ where: { storeId, supplierAccountId: preQuote.supplierAccountId } }),
+        prisma.medicine.findFirst({
+          where: { storeId, name: { equals: preQuote.rfq.medicineName, mode: "insensitive" } },
+        }),
+      ]);
+
+      if (!existingSupForStore) {
+        const supQuota = await checkStoreQuota(storeId, "maxSuppliers");
+        if (!supQuota.allowed && supQuota.response) return supQuota.response;
+      }
+      if (!existingMed) {
+        const medQuota = await checkStoreQuota(storeId, "maxMedicines");
+        if (!medQuota.allowed && medQuota.response) return medQuota.response;
       }
 
       const result = await runInTransaction(async (tx) => {
@@ -308,6 +347,8 @@ export async function POST(req: NextRequest) {
 
         return { po, supplierRow };
       });
+
+      invalidateSupplierEntitlements(preQuote.supplierAccountId);
 
       await logAudit({
         storeId,
