@@ -33,13 +33,17 @@ export default function SuperAdminPaymentsPage() {
   const [platformCompany, setPlatformCompany] = useState<any>(null);
   const [summary, setSummary] = useState<any>(null);
 
+  const [scope, setScope] = useState<"all" | "store" | "supplier">("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [invoiceModal, setInvoiceModal] = useState<any | null>(null);
+  const [supplierAccounts, setSupplierAccounts] = useState<any[]>([]);
 
   // Offline Payment Modal
   const [offlineOpen, setOfflineOpen] = useState(false);
+  const [offTenantType, setOffTenantType] = useState<"store" | "supplier">("store");
   const [offStoreId, setOffStoreId] = useState("");
+  const [offSupplierId, setOffSupplierId] = useState("");
   const [offPlanId, setOffPlanId] = useState("");
   const [offAmount, setOffAmount] = useState("");
   const [offMethod, setOffMethod] = useState("bank_neft");
@@ -50,6 +54,7 @@ export default function SuperAdminPaymentsPage() {
     setLoading(true);
     try {
       const qs = new URLSearchParams({
+        scope,
         status: statusFilter,
         ...(search.trim() ? { search: search.trim() } : {}),
       });
@@ -60,6 +65,7 @@ export default function SuperAdminPaymentsPage() {
         setWebhooks(json.recentWebhooks || []);
         setPlans(json.plans || []);
         setStores(json.stores || []);
+        setSupplierAccounts(json.supplierAccounts || []);
         setPlatformCompany(json.platformCompany || null);
         setSummary(json.summary || null);
       } else {
@@ -70,7 +76,7 @@ export default function SuperAdminPaymentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, search]);
+  }, [scope, statusFilter, search]);
 
   useEffect(() => {
     fetchPayments();
@@ -78,8 +84,8 @@ export default function SuperAdminPaymentsPage() {
 
   const handleRecordOffline = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!offStoreId || !offPlanId) {
-      toast.error("Select both a store and a plan.");
+    if ((offTenantType === "store" && !offStoreId) || (offTenantType === "supplier" && !offSupplierId) || !offPlanId) {
+      toast.error("Select both the buyer and a plan.");
       return;
     }
     setSubmitting(true);
@@ -89,7 +95,9 @@ export default function SuperAdminPaymentsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "record_offline_payment",
-          storeId: Number(offStoreId),
+          tenantType: offTenantType,
+          storeId: offTenantType === "store" ? Number(offStoreId) : undefined,
+          supplierAccountId: offTenantType === "supplier" ? Number(offSupplierId) : undefined,
           planId: Number(offPlanId),
           amountSubtotal: offAmount ? Number(offAmount) : undefined,
           paymentMethod: offMethod,
@@ -126,6 +134,7 @@ export default function SuperAdminPaymentsPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "mark_refunded",
+        tenantType: pay.tenantType || "store",
         paymentId: pay.id,
         reason: "Refund approved by Super Admin",
       }),
@@ -196,17 +205,37 @@ export default function SuperAdminPaymentsPage() {
 
       {/* Filters */}
       <div className="bg-white border border-slate-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-slate-50"
-        >
-          <option value="all">All Payment Statuses</option>
-          <option value="captured">Paid</option>
-          <option value="failed">Failed</option>
-          <option value="refunded">Refunded</option>
-          <option value="created">Pending</option>
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl bg-slate-100 p-1">
+            {[
+              { id: "all", label: "All Bills" },
+              { id: "store", label: "Pharmacies" },
+              { id: "supplier", label: "Distributors" },
+            ].map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setScope(s.id as any)}
+                className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                  scope === s.id ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-slate-50"
+          >
+            <option value="all">All Payment Statuses</option>
+            <option value="captured">Paid</option>
+            <option value="failed">Failed</option>
+            <option value="refunded">Refunded</option>
+            <option value="created">Pending</option>
+          </select>
+        </div>
 
         <div className="relative w-64">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -251,7 +280,7 @@ export default function SuperAdminPaymentsPage() {
                   </tr>
                 ) : (
                   payments.map((pay) => (
-                    <tr key={pay.id} className="hover:bg-slate-50/80">
+                    <tr key={pay.uid || `${pay.tenantType || "store"}-${pay.id}`} className="hover:bg-slate-50/80">
                       <td className="py-3 px-4 font-mono font-bold text-slate-900">
                         <div>{pay.invoiceNo}</div>
                         <div className="text-[10px] text-slate-400 font-normal">
@@ -259,13 +288,28 @@ export default function SuperAdminPaymentsPage() {
                         </div>
                       </td>
                       <td className="py-3 px-3">
-                        <Link
-                          href={`/super-admin/stores/${pay.storeId}`}
-                          className="font-bold text-slate-900 hover:text-teal-700 inline-flex items-center gap-1"
-                        >
-                          <span>{pay.storeName}</span>
-                          <ExternalLink className="w-3 h-3 text-slate-400" />
-                        </Link>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${
+                              pay.tenantType === "supplier"
+                                ? "bg-indigo-50 text-[#283566]"
+                                : "bg-teal-50 text-teal-800"
+                            }`}
+                          >
+                            {pay.tenantType === "supplier" ? "Distributor" : "Pharmacy"}
+                          </span>
+                          <Link
+                            href={
+                              pay.tenantType === "supplier"
+                                ? `/super-admin/suppliers/${pay.supplierAccountId}`
+                                : `/super-admin/stores/${pay.storeId}`
+                            }
+                            className="font-bold text-slate-900 hover:text-teal-700 inline-flex items-center gap-1"
+                          >
+                            <span>{pay.storeName}</span>
+                            <ExternalLink className="w-3 h-3 text-slate-400" />
+                          </Link>
+                        </div>
                         {pay.razorpayPaymentId && (
                           <div className="font-mono text-[10px] text-slate-500">{pay.razorpayPaymentId}</div>
                         )}
@@ -438,21 +482,69 @@ export default function SuperAdminPaymentsPage() {
             </div>
             <form onSubmit={handleRecordOffline} className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Pharmacy Store</label>
-                <select
-                  required
-                  value={offStoreId}
-                  onChange={(e) => setOffStoreId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                >
-                  <option value="">Select Store...</option>
-                  {stores.map((st) => (
-                    <option key={st.id} value={st.id}>
-                      #{st.id} — {st.storeName}
-                    </option>
-                  ))}
-                </select>
+                <label className="block font-bold text-slate-700 mb-1">Account Type</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOffTenantType("store");
+                      setOffPlanId("");
+                    }}
+                    className={`py-1.5 rounded-lg border font-bold cursor-pointer ${
+                      offTenantType === "store" ? "bg-teal-700 text-white border-teal-700" : "border-slate-200"
+                    }`}
+                  >
+                    Pharmacy Store
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOffTenantType("supplier");
+                      setOffPlanId("");
+                    }}
+                    className={`py-1.5 rounded-lg border font-bold cursor-pointer ${
+                      offTenantType === "supplier" ? "bg-[#283566] text-white border-[#283566]" : "border-slate-200"
+                    }`}
+                  >
+                    Distributor
+                  </button>
+                </div>
               </div>
+              {offTenantType === "store" ? (
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Pharmacy Store</label>
+                  <select
+                    required
+                    value={offStoreId}
+                    onChange={(e) => setOffStoreId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  >
+                    <option value="">Select Store...</option>
+                    {stores.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        #{st.id} — {st.storeName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Distributor Company</label>
+                  <select
+                    required
+                    value={offSupplierId}
+                    onChange={(e) => setOffSupplierId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  >
+                    <option value="">Select Distributor...</option>
+                    {supplierAccounts.map((sa) => (
+                      <option key={sa.id} value={sa.id}>
+                        #{sa.id} — {sa.companyName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Subscription Plan</label>
                 <select
@@ -462,11 +554,13 @@ export default function SuperAdminPaymentsPage() {
                   className="w-full px-3 py-2 rounded-xl border border-slate-200"
                 >
                   <option value="">Select Plan...</option>
-                  {plans.map((pl) => (
-                    <option key={pl.id} value={pl.id}>
-                      {pl.name} ({pl.code}) — {formatInr(pl.priceInr)} (+18% GST)
-                    </option>
-                  ))}
+                  {plans
+                    .filter((pl) => (pl.planScope || "store") === offTenantType)
+                    .map((pl) => (
+                      <option key={pl.id} value={pl.id}>
+                        {pl.name} ({pl.code}) — {formatInr(pl.priceInr)} (+18% GST)
+                      </option>
+                    ))}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-2">

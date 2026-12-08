@@ -274,6 +274,28 @@ export async function generateNextSubscriptionInvoiceNo(tx: any): Promise<string
 }
 
 /**
+ * Issues sequential GST Invoice numbers `SUP-SUB-INV-YYYY-00001` for Supplier Plans inside a Prisma transaction.
+ */
+export async function generateNextSupplierSubscriptionInvoiceNo(tx: any): Promise<string> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(2026351)`;
+  const year = new Date().getUTCFullYear();
+  const prefix = `SUP-SUB-INV-${year}-`;
+  const last = await tx.supplierSubscriptionPayment.findFirst({
+    where: { invoiceNo: { startsWith: prefix } },
+    orderBy: { id: "desc" },
+    select: { invoiceNo: true },
+  });
+
+  let seq = 1;
+  if (last?.invoiceNo) {
+    const tail = last.invoiceNo.split("-").pop() || "";
+    const parsed = parseInt(tail, 10);
+    if (!isNaN(parsed)) seq = parsed + 1;
+  }
+  return `${prefix}${String(seq).padStart(5, "0")}`;
+}
+
+/**
  * Syncs a local SubscriptionPlan to Razorpay `POST /v1/plans`.
  * Because Razorpay Plan billing fields are immutable, always creates a new Razorpay plan ID
  * whenever price or billing interval changes while letting existing subscriptions stay grandfathered.

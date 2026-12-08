@@ -16,12 +16,23 @@ import {
   type FeatureMeta,
   type QuotaMeta,
 } from "@/lib/saasFeatures";
+import {
+  SUPPLIER_FEATURE_REGISTRY,
+  SUPPLIER_QUOTA_REGISTRY,
+  type SupplierFeatureMeta,
+  type SupplierQuotaMeta,
+} from "@/lib/supplierFeatures";
 
 const CATEGORY_BADGE_LABELS: Record<string, string> = {
   "Core POS & Stock": "Counter Billing & Stock",
   "Portals & Messaging": "Branches, Portals & Chat",
   "Compliance & Exports": "GST, Labels & Downloads",
   "Analytics & Governance": "Profit, Accounts & Backups",
+  "Basic Orders": "Basic Orders & Chat",
+  "Money & Payments": "Money & Khata",
+  "Fast Delivery & Offers": "Fast Delivery & Offers",
+  "Expiry & Returns": "Expiry & Returns",
+  "Team & Reports": "Team & Reports",
 };
 
 export interface FeatureInfoButtonProps {
@@ -61,18 +72,23 @@ export function FeatureInfoButton({
   );
 }
 
+export type AnyFeatureMeta = FeatureMeta | SupplierFeatureMeta;
+export type AnyQuotaMeta = QuotaMeta | SupplierQuotaMeta;
+
 export type InfoModalTarget =
   | {
       kind: "feature";
-      feature: FeatureMeta;
+      feature: AnyFeatureMeta;
       planName?: string;
       included?: boolean;
+      scope?: "store" | "supplier";
     }
   | {
       kind: "quota";
-      quota: QuotaMeta;
+      quota: AnyQuotaMeta;
       planName?: string;
       limitValue?: number;
+      scope?: "store" | "supplier";
     };
 
 export interface FeatureInfoModalProps {
@@ -94,18 +110,29 @@ export default function FeatureInfoModal({ target, onClose }: FeatureInfoModalPr
 
   const canonicalFeature =
     target.kind === "feature"
-      ? SAAS_FEATURE_REGISTRY.find((f) => f.key === target.feature.key)
+      ? SAAS_FEATURE_REGISTRY.find((f) => f.key === target.feature.key) ||
+        SUPPLIER_FEATURE_REGISTRY.find((f) => f.key === target.feature.key)
       : undefined;
 
   const canonicalQuota =
     target.kind === "quota"
-      ? QUOTA_RESOURCE_REGISTRY.find((q) => q.key === target.quota.key)
+      ? QUOTA_RESOURCE_REGISTRY.find((q) => q.key === target.quota.key) ||
+        SUPPLIER_QUOTA_REGISTRY.find((q) => q.key === target.quota.key)
       : undefined;
+
+  const isSupplierScope =
+    target.scope === "supplier" ||
+    (target.kind === "feature" &&
+      SUPPLIER_FEATURE_REGISTRY.some((f) => f.key === target.feature.key)) ||
+    (target.kind === "quota" &&
+      SUPPLIER_QUOTA_REGISTRY.some((q) => q.key === target.quota.key));
 
   const title = target.kind === "feature" ? target.feature.label : target.quota.label;
   const badgeLeft =
     target.kind === "feature"
       ? CATEGORY_BADGE_LABELS[target.feature.category] || target.feature.category
+      : isSupplierScope
+      ? "Distributor Usage Limit"
       : "Store Usage Limit";
   const badgeRight =
     target.kind === "feature"
@@ -226,7 +253,7 @@ export default function FeatureInfoModal({ target, onClose }: FeatureInfoModalPr
             <div className="rounded-2xl bg-amber-50/80 border border-amber-200/90 p-4 space-y-1.5">
               <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
                 <Lightbulb className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                <span>Real Store Example</span>
+                <span>{isSupplierScope ? "Real Distributor Example" : "Real Store Example"}</span>
               </div>
               <p className="text-amber-950 leading-relaxed font-medium text-xs sm:text-[13px]">
                 {exampleText}

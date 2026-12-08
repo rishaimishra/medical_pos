@@ -63,8 +63,11 @@ model Settings {
   discounts            Discount[]
   expenses             Expense[]
   cashDrawerClosings   CashDrawerClosing[]
-  subscriptions        StoreSubscription[]
-  subscriptionPayments SubscriptionPayment[]
+  subscriptions         StoreSubscription[]
+  subscriptionPayments  SubscriptionPayment[]
+  supplierReturnClaims  SupplierReturnClaim[]
+  supplierCreditNotes   SupplierCreditNote[]
+  supplierRfqs          SupplierRfq[]
 
   @@index([storeStatus], name: "idx_settings_store_status")
   @@map("settings")
@@ -227,52 +230,128 @@ model Batch {
 // 4. SUPPLIERS & PROCUREMENT
 // ============================================================================
 
-// Table: suppliers (Vendor & distributor directory)
-model Supplier {
-  id           Int      @id @default(autoincrement())
-  storeId      Int?     @map("store_id")
-  name         String   @db.VarChar(255)
-  contact      String?  @db.VarChar(255)
-  phone        String   @db.VarChar(50)
-  email        String?  @db.VarChar(255)
-  address      String?  @db.Text
-  gstNo        String?  @map("gst_no") @db.VarChar(50)
-  dlNo         String?  @map("dl_no") @db.VarChar(50)
-  paymentTerms Int      @default(30) @map("payment_terms") // Credit period in days
-  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at")
-  createdAt    DateTime @default(now()) @map("created_at")
+// Table: supplier_accounts (Platform-level Wholesale / Distributor Account connecting across multiple pharmacies)
+model SupplierAccount {
+  id                  Int       @id @default(autoincrement())
+  companyName         String    @map("company_name") @db.VarChar(255)
+  contactName         String?   @map("contact_name") @db.VarChar(255)
+  phone               String    @db.VarChar(50)
+  email               String    @unique @db.VarChar(255)
+  address             String?   @db.Text
+  city                String?   @db.VarChar(100)
+  state               String?   @db.VarChar(100)
+  gstNo               String?   @map("gst_no") @db.VarChar(50)
+  dlNo                String?   @map("dl_no") @db.VarChar(50)
+  inviteCode          String    @unique @map("invite_code") @db.VarChar(40)
+  accountStatus       String    @default("active") @map("account_status") @db.VarChar(30) // active, grace_period, suspended, archived
+  suspensionReason    String?   @map("suspension_reason") @db.Text
+  suspendedAt         DateTime? @map("suspended_at")
+  isVerifiedDirectory Boolean   @default(false) @map("is_verified_directory")
+  directorySummary    String?   @map("directory_summary") @db.Text
+  defaultPaymentTerms Int       @default(30) @map("default_payment_terms")
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
 
-  store            Settings?         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  suppliers            Supplier[]
+  supplierUsers        SupplierUser[]
+  customRoles          SupplierRole[]
+  catalogItems         SupplierCatalogItem[]
+  subscriptions        SupplierSubscription[]
+  subscriptionPayments SupplierSubscriptionPayment[]
+  returnClaims         SupplierReturnClaim[]
+  creditNotes          SupplierCreditNote[]
+  rfqQuotes            SupplierRfqQuote[]
+  auditLogs            SupplierAuditLog[]
+
+  @@index([accountStatus], name: "idx_sup_acc_status")
+  @@index([city, state], name: "idx_sup_acc_location")
+  @@index([isVerifiedDirectory], name: "idx_sup_acc_verified")
+  @@map("supplier_accounts")
+}
+
+// Table: suppliers (Store-scoped Vendor & distributor link/directory)
+model Supplier {
+  id                 Int       @id @default(autoincrement())
+  storeId            Int?      @map("store_id")
+  supplierAccountId  Int?      @map("supplier_account_id")
+  connectionStatus   String    @default("linked") @map("connection_status") @db.VarChar(40) // linked, pending_store_approval, pending_supplier_approval, unlinked
+  name               String    @db.VarChar(255)
+  contact            String?   @db.VarChar(255)
+  phone              String    @db.VarChar(50)
+  email              String?   @db.VarChar(255)
+  address            String?   @db.Text
+  gstNo              String?   @map("gst_no") @db.VarChar(50)
+  dlNo               String?   @map("dl_no") @db.VarChar(50)
+  paymentTerms       Int       @default(30) @map("payment_terms") // Credit period in days
+  creditLimit        Decimal   @default(0.00) @map("credit_limit") @db.Decimal(12, 2)
+  lastReminderSentAt DateTime? @map("last_reminder_sent_at")
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  store            Settings?             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  supplierAccount  SupplierAccount?      @relation(fields: [supplierAccountId], references: [id], onDelete: SetNull)
   batches          Batch[]
   purchaseOrders   PurchaseOrder[]
   payments         SupplierPayment[]
   supplierUsers    SupplierUser[]
   supplierMessages SupplierMessage[]
+  returnClaims     SupplierReturnClaim[]
+  creditNotes      SupplierCreditNote[]
 
+  @@unique([storeId, supplierAccountId], name: "uk_store_supplier_account")
   @@index([storeId], name: "idx_suppliers_store")
+  @@index([supplierAccountId], name: "idx_suppliers_account")
   @@index([name], name: "idx_suppliers_name")
   @@index([phone], name: "idx_suppliers_phone")
   @@map("suppliers")
 }
 
-// Table: supplier_users (Supplier portal credentials)
-model SupplierUser {
-  id         Int       @id @default(autoincrement())
-  supplierId Int       @map("supplier_id")
-  name       String    @db.VarChar(255)
-  username   String    @unique @db.VarChar(100)
-  email      String    @unique @db.VarChar(255)
-  phone      String?   @db.VarChar(50)
-  password   String    @db.VarChar(255)
-  active     Boolean   @default(true)
-  verified   Boolean   @default(false)
-  lastLogin  DateTime? @map("last_login")
-  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at")
-  createdAt  DateTime  @default(now()) @map("created_at")
+// Table: supplier_roles (Custom staff roles created by Premium Distributors)
+model SupplierRole {
+  id                Int      @id @default(autoincrement())
+  supplierAccountId Int      @map("supplier_account_id")
+  name              String   @db.VarChar(100)
+  slug              String   @db.VarChar(60)
+  description       String?  @db.VarChar(255)
+  permissionsJson   String   @map("permissions_json") @db.Text
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at")
+  createdAt         DateTime @default(now()) @map("created_at")
 
-  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  supplierAccount SupplierAccount @relation(fields: [supplierAccountId], references: [id], onDelete: Cascade)
+  users           SupplierUser[]
+
+  @@unique([supplierAccountId, slug], name: "uk_supplier_role_slug")
+  @@index([supplierAccountId], name: "idx_sup_roles_acc")
+  @@map("supplier_roles")
+}
+
+// Table: supplier_users (Supplier portal owner & staff credentials)
+model SupplierUser {
+  id                Int       @id @default(autoincrement())
+  supplierId        Int?      @map("supplier_id")
+  supplierAccountId Int?      @map("supplier_account_id")
+  name              String    @db.VarChar(255)
+  username          String    @unique @db.VarChar(100)
+  email             String    @unique @db.VarChar(255)
+  phone             String?   @db.VarChar(50)
+  password          String    @db.VarChar(255)
+  role              String    @default("owner") @db.VarChar(50) // owner, sales, dispatch, accountant, or custom slug
+  permissions       String?   @db.Text
+  customRoleId      Int?      @map("custom_role_id")
+  active            Boolean   @default(true)
+  verified          Boolean   @default(false)
+  lastLogin         DateTime? @map("last_login")
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  supplier        Supplier?          @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplierAccount SupplierAccount?   @relation(fields: [supplierAccountId], references: [id], onDelete: Cascade)
+  customRole      SupplierRole?      @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
+  auditLogs       SupplierAuditLog[]
 
   @@index([supplierId], name: "idx_supplier_users_supplier")
+  @@index([supplierAccountId], name: "idx_supplier_users_account")
+  @@index([role], name: "idx_supplier_users_role")
   @@map("supplier_users")
 }
 
@@ -338,11 +417,13 @@ model POItem {
   quantity    Int
   price       Decimal   @db.Decimal(10, 2)
   mrp         Decimal   @db.Decimal(10, 2)
-  receivedQty Int       @default(0) @map("received_qty")
-  bonusQty    Int       @default(0) @map("bonus_qty")
-  batchNo     String?   @map("batch_no") @db.VarChar(100)
-  expiryDate  DateTime? @map("expiry_date") @db.Date
-  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
+  receivedQty   Int       @default(0) @map("received_qty")
+  dispatchedQty Int       @default(0) @map("dispatched_qty")
+  bonusQty      Int       @default(0) @map("bonus_qty")
+  batchNo       String?   @map("batch_no") @db.VarChar(100)
+  mfgDate       DateTime? @map("mfg_date") @db.Date
+  expiryDate    DateTime? @map("expiry_date") @db.Date
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at")
 
   purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
   medicine      Medicine      @relation(fields: [medicineId], references: [id], onDelete: Restrict)
@@ -796,9 +877,10 @@ model PlatformUser {
   updatedAt DateTime  @default(now()) @updatedAt @map("updated_at")
   createdAt DateTime  @default(now()) @map("created_at")
 
-  grantedSubscriptions StoreSubscription[]  @relation("SubscriptionGrantor")
-  platformAuditLogs    PlatformAuditLog[]
-  announcements        PlatformAnnouncement[]
+  grantedSubscriptions         StoreSubscription[]    @relation("SubscriptionGrantor")
+  grantedSupplierSubscriptions SupplierSubscription[] @relation("SupplierSubscriptionGrantor")
+  platformAuditLogs            PlatformAuditLog[]
+  announcements                PlatformAnnouncement[]
 
   @@index([role], name: "idx_pu_role")
   @@index([active], name: "idx_pu_active")
@@ -849,31 +931,36 @@ model PlatformAuditLog {
   @@map("platform_audit_logs")
 }
 
-// Table: platform_announcements (Broadcast alerts pushed by Super Admin to Store Admin notification bells)
+// Table: platform_announcements (Broadcast alerts pushed by Super Admin to Store Admin / Supplier notification bells)
 model PlatformAnnouncement {
-  id             Int       @id @default(autoincrement())
-  platformUserId Int?      @map("platform_user_id")
-  title          String    @db.VarChar(255)
-  message        String    @db.Text
-  severity       String    @default("info") @db.VarChar(20) // info, warning, urgent
-  targetPlanCode String?   @map("target_plan_code") @db.VarChar(60)
-  targetStoreId  Int?      @map("target_store_id")
-  active         Boolean   @default(true)
-  expiresAt      DateTime? @map("expires_at")
-  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
+  id                      Int       @id @default(autoincrement())
+  platformUserId          Int?      @map("platform_user_id")
+  title                   String    @db.VarChar(255)
+  message                 String    @db.Text
+  severity                String    @default("info") @db.VarChar(20) // info, warning, urgent
+  targetAudience          String    @default("stores") @map("target_audience") @db.VarChar(20) // stores, suppliers, all
+  targetPlanCode          String?   @map("target_plan_code") @db.VarChar(60)
+  targetStoreId           Int?      @map("target_store_id")
+  targetSupplierAccountId Int?      @map("target_supplier_account_id")
+  active                  Boolean   @default(true)
+  expiresAt               DateTime? @map("expires_at")
+  updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at")
+  createdAt               DateTime  @default(now()) @map("created_at")
 
   author PlatformUser? @relation(fields: [platformUserId], references: [id], onDelete: SetNull)
 
   @@index([active], name: "idx_pa_active")
+  @@index([targetAudience], name: "idx_pa_audience")
   @@index([targetStoreId], name: "idx_pa_store")
+  @@index([targetSupplierAccountId], name: "idx_pa_supplier_acc")
   @@map("platform_announcements")
 }
 
-// Table: subscription_plans (SaaS subscription tiers, quotas, feature flags & Razorpay Plan sync)
+// Table: subscription_plans (SaaS subscription tiers for both Pharmacies and Suppliers, quotas, feature flags & Razorpay Plan sync)
 model SubscriptionPlan {
   id                 Int       @id @default(autoincrement())
-  code               String    @unique @db.VarChar(60) // e.g. FREE_TRIAL, STARTER_MONTHLY, GROWTH_MONTHLY, ENTERPRISE_MONTHLY
+  planScope          String    @default("store") @map("plan_scope") @db.VarChar(20) // store | supplier
+  code               String    @unique @db.VarChar(60) // e.g. FREE_TRIAL, STARTER, SUPPLIER_FREE, SUPPLIER_BASIC, SUPPLIER_PREMIUM
   name               String    @db.VarChar(120)
   tagline            String?   @db.VarChar(255)
   description        String?   @db.Text
@@ -898,13 +985,22 @@ model SubscriptionPlan {
   maxRxStorageMb     Int       @default(250) @map("max_rx_storage_mb")
   maxCustomers       Int       @default(-1) @map("max_customers")
   maxDiscountSchemes Int       @default(5) @map("max_discount_schemes")
+  // Supplier-scoped quotas (used when planScope = "supplier")
+  maxConnectedStores Int       @default(2) @map("max_connected_stores")
+  maxSupplierStaff   Int       @default(1) @map("max_supplier_staff")
+  maxCatalogSkus     Int       @default(0) @map("max_catalog_skus")
+  maxMonthlyOrders   Int       @default(50) @map("max_monthly_orders")
+  maxActiveSchemes   Int       @default(0) @map("max_active_schemes")
   featuresJson       String    @map("features_json") @db.Text
   updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at")
   createdAt          DateTime  @default(now()) @map("created_at")
 
-  subscriptions StoreSubscription[]
-  payments      SubscriptionPayment[]
+  subscriptions         StoreSubscription[]
+  payments              SubscriptionPayment[]
+  supplierSubscriptions SupplierSubscription[]
+  supplierPayments      SupplierSubscriptionPayment[]
 
+  @@index([planScope], name: "idx_sp_scope")
   @@index([isActive], name: "idx_sp_active")
   @@index([isPublic], name: "idx_sp_public")
   @@index([billingCycle], name: "idx_sp_cycle")
@@ -1023,4 +1119,253 @@ model PasswordResetOtp {
   @@index([panel, email], name: "idx_pwd_otp_email")
   @@index([expiresAt], name: "idx_pwd_otp_exp")
   @@map("password_reset_otps")
+}
+
+// ============================================================================
+// 14. SUPPLIER SAAS SUBSCRIPTIONS, CATALOG, RETURN CLAIMS, RFQs & AUDIT LOGS
+// ============================================================================
+
+// Table: supplier_subscriptions (Active/historical SaaS subscription state per SupplierAccount)
+model SupplierSubscription {
+  id                      Int       @id @default(autoincrement())
+  supplierAccountId       Int       @map("supplier_account_id")
+  planId                  Int       @map("plan_id")
+  status                  String    @default("active") @db.VarChar(30) // active, trialing, past_due, grace_period, cancelled, expired, suspended
+  billingMode             String    @default("manual_grant") @map("billing_mode") @db.VarChar(30) // razorpay_subscription, razorpay_order, manual_grant
+  razorpaySubscriptionId  String?   @unique @map("razorpay_subscription_id") @db.VarChar(100)
+  razorpayCustomerId      String?   @map("razorpay_customer_id") @db.VarChar(100)
+  currentPeriodStart      DateTime  @default(now()) @map("current_period_start")
+  currentPeriodEnd        DateTime  @map("current_period_end")
+  trialEndsAt             DateTime? @map("trial_ends_at")
+  graceEndsAt             DateTime? @map("grace_ends_at")
+  cancelAtPeriodEnd       Boolean   @default(false) @map("cancel_at_period_end")
+  cancelledAt             DateTime? @map("cancelled_at")
+  autoRenew               Boolean   @default(true) @map("auto_renew")
+  customLimitsJson        String?   @map("custom_limits_json") @db.Text
+  customFeaturesJson      String?   @map("custom_features_json") @db.Text
+  grantedByPlatformUserId Int?      @map("granted_by_platform_user_id")
+  notes                   String?   @db.Text
+  updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at")
+  createdAt               DateTime  @default(now()) @map("created_at")
+
+  supplierAccount SupplierAccount               @relation(fields: [supplierAccountId], references: [id], onDelete: Cascade)
+  plan            SubscriptionPlan              @relation(fields: [planId], references: [id], onDelete: Restrict)
+  grantedBy       PlatformUser?                 @relation("SupplierSubscriptionGrantor", fields: [grantedByPlatformUserId], references: [id], onDelete: SetNull)
+  payments        SupplierSubscriptionPayment[]
+
+  @@index([supplierAccountId], name: "idx_supsub_acc")
+  @@index([planId], name: "idx_supsub_plan")
+  @@index([status], name: "idx_supsub_status")
+  @@index([currentPeriodEnd], name: "idx_supsub_period_end")
+  @@map("supplier_subscriptions")
+}
+
+// Table: supplier_subscription_payments (Immutable Razorpay / offline SaaS payments and GST invoices for suppliers)
+model SupplierSubscriptionPayment {
+  id                        Int       @id @default(autoincrement())
+  subscriptionId            Int?      @map("subscription_id")
+  supplierAccountId         Int       @map("supplier_account_id")
+  planId                    Int       @map("plan_id")
+  invoiceNo                 String    @unique @map("invoice_no") @db.VarChar(60) // e.g. SUP-SUB-INV-2026-00001
+  amountSubtotal            Decimal   @map("amount_subtotal") @db.Decimal(12, 2)
+  gstPercent                Decimal   @default(18.00) @map("gst_percent") @db.Decimal(5, 2)
+  gstAmount                 Decimal   @map("gst_amount") @db.Decimal(12, 2)
+  totalAmount               Decimal   @map("total_amount") @db.Decimal(12, 2)
+  currency                  String    @default("INR") @db.VarChar(10)
+  paymentType               String    @default("initial") @map("payment_type") @db.VarChar(30) // initial, renewal, upgrade_proration, manual_offline
+  status                    String    @default("created") @db.VarChar(30) // created, authorized, captured, failed, refunded
+  razorpayOrderId           String?   @map("razorpay_order_id") @db.VarChar(100)
+  razorpayPaymentId         String?   @unique @map("razorpay_payment_id") @db.VarChar(100)
+  razorpaySubscriptionId    String?   @map("razorpay_subscription_id") @db.VarChar(100)
+  razorpaySignatureVerified Boolean   @default(false) @map("razorpay_signature_verified")
+  paymentMethod             String?   @map("payment_method") @db.VarChar(50)
+  paidAt                    DateTime? @map("paid_at")
+  failureReason             String?   @map("failure_reason") @db.Text
+  updatedAt                 DateTime  @default(now()) @updatedAt @map("updated_at")
+  createdAt                 DateTime  @default(now()) @map("created_at")
+
+  subscription    SupplierSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  supplierAccount SupplierAccount       @relation(fields: [supplierAccountId], references: [id], onDelete: Cascade)
+  plan            SubscriptionPlan      @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([supplierAccountId], name: "idx_suppay_acc")
+  @@index([subscriptionId], name: "idx_suppay_sub")
+  @@index([planId], name: "idx_suppay_plan")
+  @@index([status], name: "idx_suppay_status")
+  @@index([paidAt], name: "idx_suppay_paid_at")
+  @@index([razorpayOrderId], name: "idx_suppay_rzp_order")
+  @@map("supplier_subscription_payments")
+}
+
+// Table: supplier_catalog_items (Wholesale medicine price list & bonus schemes published by Distributor)
+model SupplierCatalogItem {
+  id                Int      @id @default(autoincrement())
+  supplierAccountId Int      @map("supplier_account_id")
+  medicineName      String   @map("medicine_name") @db.VarChar(255)
+  genericName       String?  @map("generic_name") @db.VarChar(255)
+  company           String   @default("") @db.VarChar(255)
+  category          String   @default("Tablet") @db.VarChar(100)
+  hsnCode           String?  @map("hsn_code") @db.VarChar(50)
+  gstPercent        Decimal  @default(12.00) @map("gst_percent") @db.Decimal(5, 2)
+  wholesaleRate     Decimal  @map("wholesale_rate") @db.Decimal(10, 2)
+  mrp               Decimal  @db.Decimal(10, 2)
+  bonusBuyQty       Int      @default(0) @map("bonus_buy_qty")
+  bonusFreeQty      Int      @default(0) @map("bonus_free_qty")
+  schemeLabel       String?  @map("scheme_label") @db.VarChar(120)
+  schemeActive      Boolean  @default(false) @map("scheme_active")
+  inStock           Boolean  @default(true) @map("in_stock")
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  supplierAccount SupplierAccount @relation(fields: [supplierAccountId], references: [id], onDelete: Cascade)
+
+  @@index([supplierAccountId], name: "idx_supcat_acc")
+  @@index([medicineName], name: "idx_supcat_name")
+  @@index([schemeActive], name: "idx_supcat_scheme")
+  @@map("supplier_catalog_items")
+}
+
+// Table: supplier_return_claims (Expired / damaged stock return claims between Pharmacy & Supplier)
+model SupplierReturnClaim {
+  id                Int       @id @default(autoincrement())
+  claimNumber       String    @unique @map("claim_number") @db.VarChar(50)
+  storeId           Int       @map("store_id")
+  branchId          Int?      @map("branch_id")
+  supplierId        Int       @map("supplier_id")
+  supplierAccountId Int?      @map("supplier_account_id")
+  status            String    @default("pending") @db.VarChar(30) // pending, approved, rejected, settled
+  reason            String    @db.Text
+  totalAmount       Decimal   @default(0.00) @map("total_amount") @db.Decimal(12, 2)
+  notes             String?   @db.Text
+  supplierNotes     String?   @map("supplier_notes") @db.Text
+  stockDeducted     Boolean   @default(false) @map("stock_deducted")
+  createdByUserId   Int?      @map("created_by_user_id")
+  resolvedAt        DateTime? @map("resolved_at")
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  store           Settings                  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  supplier        Supplier                  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  supplierAccount SupplierAccount?          @relation(fields: [supplierAccountId], references: [id], onDelete: SetNull)
+  items           SupplierReturnClaimItem[]
+  creditNote      SupplierCreditNote?
+
+  @@index([storeId], name: "idx_srclaim_store")
+  @@index([supplierId], name: "idx_srclaim_sup")
+  @@index([supplierAccountId], name: "idx_srclaim_acc")
+  @@index([status], name: "idx_srclaim_status")
+  @@map("supplier_return_claims")
+}
+
+// Table: supplier_return_claim_items (Line items of supplier return claim)
+model SupplierReturnClaimItem {
+  id         Int     @id @default(autoincrement())
+  claimId    Int     @map("claim_id")
+  medicineId Int?    @map("medicine_id")
+  batchId    Int?    @map("batch_id")
+  batchNo    String? @map("batch_no") @db.VarChar(100)
+  itemName   String  @map("item_name") @db.VarChar(255)
+  quantity   Int
+  unitPrice  Decimal @map("unit_price") @db.Decimal(10, 2)
+  totalPrice Decimal @map("total_price") @db.Decimal(12, 2)
+  condition  String  @default("expired") @db.VarChar(30) // expired, near_expiry, damaged
+
+  claim SupplierReturnClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId], name: "idx_srci_claim")
+  @@map("supplier_return_claim_items")
+}
+
+// Table: supplier_credit_notes (Credit notes reducing Pharmacy Payable & Supplier Receivable balances)
+model SupplierCreditNote {
+  id                Int      @id @default(autoincrement())
+  creditNoteNo      String   @unique @map("credit_note_no") @db.VarChar(50)
+  claimId           Int?     @unique @map("claim_id")
+  storeId           Int      @map("store_id")
+  supplierId        Int      @map("supplier_id")
+  supplierAccountId Int?     @map("supplier_account_id")
+  amount            Decimal  @db.Decimal(12, 2)
+  notes             String?  @db.Text
+  issuedAt          DateTime @default(now()) @map("issued_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  claim           SupplierReturnClaim? @relation(fields: [claimId], references: [id], onDelete: SetNull)
+  store           Settings             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  supplier        Supplier             @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  supplierAccount SupplierAccount?     @relation(fields: [supplierAccountId], references: [id], onDelete: SetNull)
+
+  @@index([storeId], name: "idx_scn_store")
+  @@index([supplierId], name: "idx_scn_sup")
+  @@index([supplierAccountId], name: "idx_scn_acc")
+  @@map("supplier_credit_notes")
+}
+
+// Table: supplier_rfqs (Price Requests posted by Pharmacies for Verified Suppliers)
+model SupplierRfq {
+  id              Int      @id @default(autoincrement())
+  rfqNumber       String   @unique @map("rfq_number") @db.VarChar(50)
+  storeId         Int      @map("store_id")
+  medicineName    String   @map("medicine_name") @db.VarChar(255)
+  genericName     String?  @map("generic_name") @db.VarChar(255)
+  quantity        Int
+  targetCity      String?  @map("target_city") @db.VarChar(100)
+  notes           String?  @db.Text
+  status          String   @default("open") @db.VarChar(30) // open, accepted, closed
+  acceptedQuoteId Int?     @map("accepted_quote_id")
+  convertedPoId   Int?     @map("converted_po_id")
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  store  Settings           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  quotes SupplierRfqQuote[]
+
+  @@index([storeId], name: "idx_srfq_store")
+  @@index([status], name: "idx_srfq_status")
+  @@map("supplier_rfqs")
+}
+
+// Table: supplier_rfq_quotes (Supplier quotes submitted on a Pharmacy Price Request)
+model SupplierRfqQuote {
+  id                Int      @id @default(autoincrement())
+  rfqId             Int      @map("rfq_id")
+  supplierAccountId Int      @map("supplier_account_id")
+  unitPrice         Decimal  @map("unit_price") @db.Decimal(10, 2)
+  mrp               Decimal  @db.Decimal(10, 2)
+  bonusText         String?  @map("bonus_text") @db.VarChar(120)
+  deliveryDays      Int      @default(1) @map("delivery_days")
+  notes             String?  @db.Text
+  status            String   @default("pending") @db.VarChar(30) // pending, accepted, rejected
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  rfq             SupplierRfq     @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  supplierAccount SupplierAccount @relation(fields: [supplierAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([rfqId, supplierAccountId], name: "uk_rfq_supplier_quote")
+  @@index([rfqId], name: "idx_srfqq_rfq")
+  @@index([supplierAccountId], name: "idx_srfqq_acc")
+  @@map("supplier_rfq_quotes")
+}
+
+// Table: supplier_audit_logs (Activity History for Supplier team actions & CEO review)
+model SupplierAuditLog {
+  id                Int      @id @default(autoincrement())
+  supplierAccountId Int?     @map("supplier_account_id")
+  supplierUserId    Int?     @map("supplier_user_id")
+  storeId           Int?     @map("store_id")
+  action            String   @db.VarChar(100)
+  entity            String   @db.VarChar(100)
+  entityId          Int?     @map("entity_id")
+  details           String?  @db.Text
+  ipAddress         String?  @map("ip_address") @db.VarChar(45)
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  supplierAccount SupplierAccount? @relation(fields: [supplierAccountId], references: [id], onDelete: Cascade)
+  supplierUser    SupplierUser?    @relation(fields: [supplierUserId], references: [id], onDelete: SetNull)
+
+  @@index([supplierAccountId], name: "idx_sal_acc")
+  @@index([supplierUserId], name: "idx_sal_user")
+  @@index([storeId], name: "idx_sal_store")
+  @@index([action], name: "idx_sal_action")
+  @@index([createdAt], name: "idx_sal_created")
+  @@map("supplier_audit_logs")
 }

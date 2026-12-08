@@ -21,6 +21,7 @@ import {
   Settings,
   ShieldCheck,
   TrendingUp,
+  Truck,
   Users,
 } from "lucide-react";
 import { toast } from "@/stores/useToastStore";
@@ -28,10 +29,11 @@ import { toast } from "@/stores/useToastStore";
 const QUICK_PANELS = [
   { title: "All Pharmacies", href: "/super-admin/stores", icon: Building2 },
   { title: "All Branches", href: "/super-admin/branches", icon: GitBranch },
+  { title: "All Distributors", href: "/super-admin/suppliers", icon: Truck },
   { title: "All Users & Roles", href: "/super-admin/users", icon: Users },
   { title: "Pricing Plans", href: "/super-admin/plans", icon: Layers },
   { title: "Announcements", href: "/super-admin/announcements", icon: Megaphone },
-  { title: "Store Plans", href: "/super-admin/subscriptions", icon: CreditCard },
+  { title: "Subscriptions", href: "/super-admin/subscriptions", icon: CreditCard },
   { title: "Payments & Bills", href: "/super-admin/payments", icon: Receipt },
   { title: "Reports & Profit", href: "/super-admin/reports", icon: BarChart3 },
   { title: "Platform Settings", href: "/super-admin/settings", icon: Settings },
@@ -116,8 +118,8 @@ export default function SuperAdminDashboardPage() {
               </div>
               <div className="text-2xl font-extrabold text-slate-900">{formatInr(fk?.mrr || 0)}</div>
               <div className="text-[11px] text-slate-500">
-                Yearly Rate: <strong className="text-teal-700">{formatInr(fk?.arr || 0)}</strong> • Avg / Store:{" "}
-                <strong>{formatInr(fk?.arpu || 0)}</strong>
+                Stores: <strong className="text-teal-700">{formatInr(fk?.storeMrr || 0)}</strong> • Distributors:{" "}
+                <strong className="text-[#283566]">{formatInr(fk?.supplierMrr || 0)}</strong>
               </div>
             </div>
 
@@ -142,7 +144,10 @@ export default function SuperAdminDashboardPage() {
               </div>
               <div className="text-2xl font-extrabold text-slate-900">
                 {fk?.activePaidStores || 0}{" "}
-                <span className="text-xs font-semibold text-slate-500">Paid</span>
+                <span className="text-xs font-semibold text-slate-500">Paid Pharmacies</span>
+                <span className="text-xs font-bold text-[#283566] ml-2">
+                  • {fk?.activePaidDistributors || 0}/{fk?.totalDistributors || 0} Paid Distributors
+                </span>
               </div>
               <div className="text-[11px] text-slate-500">
                 Free Trial: <strong className="text-indigo-700">{fk?.trialingStores || 0}</strong> • Extra Time:{" "}

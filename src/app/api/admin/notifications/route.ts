@@ -175,6 +175,7 @@ export async function GET(req: NextRequest) {
     const activeBroadcasts = await prisma.platformAnnouncement.findMany({
       where: {
         active: true,
+        targetAudience: { in: ["stores", "all"] },
         AND: [
           { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
           userStoreId
@@ -188,6 +189,14 @@ export async function GET(req: NextRequest) {
       orderBy: [{ createdAt: "desc" }],
       take: 5,
     });
+
+    const pendingSupplierJoins = userStoreId
+      ? await prisma.supplier.findMany({
+          where: { storeId: userStoreId, connectionStatus: "pending_store_approval" },
+          select: { id: true, name: true, createdAt: true },
+          take: 5,
+        })
+      : [];
 
     const notifications: Array<{
       id: string;
@@ -260,6 +269,18 @@ export async function GET(req: NextRequest) {
         href: `/admin/returns`,
         severity: "warning",
         timestamp: ret.createdAt.toISOString(),
+      });
+    });
+
+    pendingSupplierJoins.forEach((sj: any) => {
+      notifications.push({
+        id: `supjoin_${sj.id}`,
+        type: "message",
+        title: "New Distributor Connection Request",
+        message: `${sj.name} requested to supply your pharmacy. Approve under Suppliers.`,
+        href: `/admin/suppliers`,
+        severity: "info",
+        timestamp: new Date(sj.createdAt).toISOString(),
       });
     });
 

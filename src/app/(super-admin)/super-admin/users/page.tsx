@@ -457,6 +457,10 @@ export default function SuperAdminUsersPage() {
                   }
 
                   if (tab === "suppliers") {
+                    const companyName = u.supplierAccount?.companyName || u.supplier?.name || "—";
+                    const linkedCount = u.supplierAccount?._count?.suppliers ?? (u.supplier?.storeId ? 1 : 0);
+                    const planName = u.supplierAccount?.subscriptions?.[0]?.plan?.name || "Free Distributor";
+                    const roleDisplay = u.customRole?.name || u.role || "owner";
                     return (
                       <tr key={u.id} className="hover:bg-slate-50/70">
                         <td className="py-3 px-4">
@@ -466,7 +470,19 @@ export default function SuperAdminUsersPage() {
                           </div>
                         </td>
                         <td className="py-3 px-4 font-medium text-slate-800">
-                          {u.supplier?.name || "—"}
+                          {u.supplierAccount?.id ? (
+                            <Link
+                              href={`/super-admin/suppliers/${u.supplierAccount.id}`}
+                              className="text-[#283566] font-bold hover:underline"
+                            >
+                              {companyName}
+                            </Link>
+                          ) : (
+                            companyName
+                          )}
+                          <div className="text-[10px] text-slate-500 mt-0.5">
+                            Role: <strong className="uppercase">{roleDisplay}</strong> • {planName}
+                          </div>
                         </td>
                         <td className="py-3 px-4">
                           {u.supplier?.store ? (
@@ -477,7 +493,9 @@ export default function SuperAdminUsersPage() {
                               {u.supplier.store.storeName}
                             </Link>
                           ) : (
-                            "—"
+                            <span className="text-slate-600 font-semibold">
+                              {linkedCount} pharmacy(s) linked
+                            </span>
                           )}
                         </td>
                         <td className="py-3 px-4">

@@ -50,11 +50,11 @@ export default function SupplierContactPage() {
   return (
     <div className="min-h-[80vh] flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-lg mb-4 flex items-center justify-between text-xs">
-        <Link href="/supplier/login" className="inline-flex items-center gap-1.5 text-indigo-300 hover:text-white font-bold">
+        <Link href="/supplier/login" className="inline-flex items-center gap-1.5 text-[#283566] hover:text-indigo-950 font-bold">
           <ArrowLeft className="w-4 h-4" />
           Back to Supplier Login
         </Link>
-        <span className="inline-flex items-center gap-1 text-indigo-200 font-semibold">
+        <span className="inline-flex items-center gap-1 text-[#283566] font-semibold">
           <Truck className="w-4 h-4" /> Distributor Desk
         </span>
       </div>

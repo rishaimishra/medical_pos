@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const [announcements, stores, plans] = await Promise.all([
+    const [announcements, stores, supplierAccounts, plans] = await Promise.all([
       prisma.platformAnnouncement.findMany({
         orderBy: [{ active: "desc" }, { createdAt: "desc" }],
         take: 100,
@@ -23,9 +23,13 @@ export async function GET(req: NextRequest) {
         orderBy: { id: "asc" },
         select: { id: true, storeName: true },
       }),
+      prisma.supplierAccount.findMany({
+        orderBy: { id: "asc" },
+        select: { id: true, companyName: true },
+      }),
       prisma.subscriptionPlan.findMany({
-        orderBy: { sortOrder: "asc" },
-        select: { code: true, name: true },
+        orderBy: [{ planScope: "asc" }, { sortOrder: "asc" }],
+        select: { code: true, name: true, planScope: true },
       }),
     ]);
 
@@ -33,6 +37,7 @@ export async function GET(req: NextRequest) {
       success: true,
       announcements,
       stores,
+      supplierAccounts,
       plans,
     });
   } catch (err: any) {
@@ -56,8 +61,16 @@ export async function POST(req: NextRequest) {
     const severity = ["info", "warning", "urgent"].includes(String(body.severity || "").toLowerCase())
       ? String(body.severity).toLowerCase()
       : "info";
+    const targetAudience = ["stores", "suppliers", "all"].includes(
+      String(body.targetAudience || "").toLowerCase()
+    )
+      ? String(body.targetAudience).toLowerCase()
+      : "stores";
     const targetPlanCode = body.targetPlanCode ? String(body.targetPlanCode).trim() : null;
     const targetStoreId = body.targetStoreId ? parseInt(String(body.targetStoreId), 10) : null;
+    const targetSupplierAccountId = body.targetSupplierAccountId
+      ? parseInt(String(body.targetSupplierAccountId), 10)
+      : null;
     const expiresAt = body.expiresAt ? new Date(String(body.expiresAt)) : null;
 
     if (!title || !message) {
@@ -73,8 +86,11 @@ export async function POST(req: NextRequest) {
         title,
         message,
         severity,
+        targetAudience,
         targetPlanCode,
         targetStoreId: targetStoreId && !isNaN(targetStoreId) ? targetStoreId : null,
+        targetSupplierAccountId:
+          targetSupplierAccountId && !isNaN(targetSupplierAccountId) ? targetSupplierAccountId : null,
         expiresAt,
         active: true,
       },

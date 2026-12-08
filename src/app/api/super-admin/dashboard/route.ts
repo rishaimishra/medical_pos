@@ -37,6 +37,9 @@ export async function GET(req: NextRequest) {
       monthlySalesByBranch,
       lastSaleByBranch,
       recentPlatformEvents,
+      supplierAccountsCount,
+      supplierSubscriptions,
+      supplierPayments,
     ] = await Promise.all([
       prisma.settings.findMany({
         where: { OR: [{ setupDone: true }, { branches: { some: {} } }] },
@@ -141,6 +144,20 @@ export async function GET(req: NextRequest) {
         orderBy: { createdAt: "desc" },
         take: 15,
         include: { platformUser: { select: { name: true } } },
+      }),
+      prisma.supplierAccount.count(),
+      prisma.supplierSubscription.findMany({
+        orderBy: [{ id: "desc" }],
+        include: {
+          plan: { select: { id: true, code: true, name: true, billingCycle: true, intervalCount: true, priceInr: true } },
+        },
+      }),
+      prisma.supplierSubscriptionPayment.findMany({
+        orderBy: { createdAt: "desc" },
+        include: {
+          supplierAccount: { select: { id: true, companyName: true } },
+          plan: { select: { code: true, name: true } },
+        },
       }),
     ]);
 
@@ -347,9 +364,35 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    mrr = Math.round(mrr * 100) / 100;
+    let supplierMrr = 0;
+    let activePaidSuppliers = 0;
+    const seenSupSub = new Set<number>();
+    for (const ss of supplierSubscriptions) {
+      if (seenSupSub.has(ss.supplierAccountId)) continue;
+      seenSupSub.add(ss.supplierAccountId);
+      const price = Number(ss.plan.priceInr);
+      const isExp = ss.currentPeriodEnd && ss.currentPeriodEnd < now;
+      if (ss.status === "active" && price > 0 && !isExp) {
+        activePaidSuppliers++;
+        const supMrrItem = normalizeMonthlyMrr(price, ss.plan.billingCycle, ss.plan.intervalCount);
+        supplierMrr += supMrrItem;
+        const tierRow = planShareMap.get(ss.plan.code) || {
+          code: ss.plan.code,
+          name: ss.plan.name,
+          count: 0,
+          mrr: 0,
+        };
+        tierRow.count++;
+        tierRow.mrr += supMrrItem;
+        planShareMap.set(ss.plan.code, tierRow);
+      }
+    }
+
+    const storeMrr = Math.round(mrr * 100) / 100;
+    supplierMrr = Math.round(supplierMrr * 100) / 100;
+    mrr = Math.round((storeMrr + supplierMrr) * 100) / 100;
     const arr = Math.round(mrr * 12 * 100) / 100;
-    const arpu = activePaidStores > 0 ? Math.round((mrr / activePaidStores) * 100) / 100 : 0;
+    const arpu = activePaidStores > 0 ? Math.round((storeMrr / activePaidStores) * 100) / 100 : 0;
 
     // Conversion & Monthly Logo Churn %
     const conversionDenominator = new Set([...storeHadTrial, ...storeHasConvertedPaid]).size || stores.length;
@@ -371,7 +414,7 @@ export async function GET(req: NextRequest) {
     let pay30dSuccess = 0;
     let pay30dFailed = 0;
 
-    for (const p of allPayments) {
+    for (const p of [...allPayments, ...supplierPayments]) {
       const ts = p.paidAt || p.createdAt;
       const sign = p.status === "captured" ? 1 : p.status === "refunded" ? -1 : 0;
       if (sign !== 0) {
@@ -401,6 +444,8 @@ export async function GET(req: NextRequest) {
       success: true,
       financialKpis: {
         mrr,
+        storeMrr,
+        supplierMrr,
         arr,
         arpu,
         mtdCollected: {
@@ -418,6 +463,8 @@ export async function GET(req: NextRequest) {
         trialingStores,
         pastDueGraceStores,
         churnedStores,
+        totalDistributors: supplierAccountsCount,
+        activePaidDistributors: activePaidSuppliers,
         trialToPaidConversionPct,
         monthlyChurnRatePct,
       },
@@ -446,16 +493,30 @@ export async function GET(req: NextRequest) {
       feeds: {
         upsellLeads: upsellLeads.sort((a, b) => b.maxUsagePct - a.maxUsagePct).slice(0, 10),
         atRiskAlerts: atRiskAlerts.slice(0, 12),
-        recentPayments: allPayments.slice(0, 8).map((p) => ({
-          id: p.id,
-          invoiceNo: p.invoiceNo,
-          storeId: p.storeId,
-          storeName: p.store?.storeName || `Store #${p.storeId}`,
-          planName: p.plan?.name || p.plan?.code,
-          totalAmount: Number(p.totalAmount),
-          status: p.status,
-          createdAt: p.createdAt,
-        })),
+        recentPayments: [
+          ...allPayments.slice(0, 6).map((p) => ({
+            id: p.id,
+            invoiceNo: p.invoiceNo,
+            storeId: p.storeId,
+            storeName: p.store?.storeName || `Store #${p.storeId}`,
+            planName: p.plan?.name || p.plan?.code,
+            totalAmount: Number(p.totalAmount),
+            status: p.status,
+            createdAt: p.createdAt,
+          })),
+          ...supplierPayments.slice(0, 6).map((p) => ({
+            id: p.id,
+            invoiceNo: p.invoiceNo,
+            storeId: p.supplierAccountId,
+            storeName: `${p.supplierAccount?.companyName || `Distributor #${p.supplierAccountId}`} (Distributor)`,
+            planName: p.plan?.name || p.plan?.code,
+            totalAmount: Number(p.totalAmount),
+            status: p.status,
+            createdAt: p.createdAt,
+          })),
+        ]
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+          .slice(0, 8),
         recentStores: stores.slice(0, 6),
         recentAuditLogs: recentPlatformEvents,
       },

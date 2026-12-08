@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { verifySupplierRequest } from "@/lib/auth";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { requireSupplierPortalFeature } from "@/lib/entitlements";
+import { getLinkedStoreSupplierContext } from "@/lib/supplierAccount";
 
 /**
  * MODULE 2.20.2: Supplier Contact Form API (ref: supplier_contact.php)
@@ -26,17 +27,31 @@ export async function POST(req: NextRequest) {
     }
 
     let supplierId: number | null = null;
+    let storeId: number | null = null;
     let supplierName: string;
     let senderEmail: string;
     let storedMessage = rawMessage;
 
     if (auth.authorized && auth.session) {
-      const msgGate = await requireSupplierPortalFeature(
-        auth.session.supplierId,
-        "twoWayMessagingInboxes"
+      const linkedCtx = await getLinkedStoreSupplierContext(
+        auth.session.supplierAccountId,
+        auth.session.supplierId
       );
-      if (!msgGate.allowed) return msgGate.response!;
-      supplierId = auth.session.supplierId;
+      const requestedStoreId = body.storeId ? parseInt(String(body.storeId), 10) : null;
+      const targetSupplier =
+        (requestedStoreId
+          ? linkedCtx.linkedSuppliers.find((s) => s.storeId === requestedStoreId)
+          : linkedCtx.linkedSuppliers[0]) || null;
+
+      if (targetSupplier) {
+        const msgGate = await requireSupplierPortalFeature(
+          targetSupplier.id,
+          "twoWayMessagingInboxes"
+        );
+        if (!msgGate.allowed) return msgGate.response!;
+        supplierId = targetSupplier.id;
+        storeId = targetSupplier.storeId ?? null;
+      }
       supplierName = auth.session.companyName || auth.session.name;
       senderEmail = auth.session.email;
     } else {
@@ -65,6 +80,7 @@ export async function POST(req: NextRequest) {
 
     const created = await prisma.supplierMessage.create({
       data: {
+        storeId,
         supplierId,
         supplierName,
         senderEmail,
@@ -76,6 +92,7 @@ export async function POST(req: NextRequest) {
     });
 
     const storeSettings = await prisma.settings.findFirst({
+      where: storeId ? { id: storeId } : undefined,
       orderBy: { id: "asc" },
       select: { id: true, storeEmail: true, storeName: true },
     });

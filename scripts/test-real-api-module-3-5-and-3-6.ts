@@ -250,11 +250,14 @@ async function main() {
     const supCookie = `${SUPPLIER_COOKIE_NAME}=${signSupplierToken({
       supplierUserId: supUser.id,
       supplierId: sup.id,
+      supplierAccountId: sup.supplierAccountId ?? 0,
       username: supUser.username,
       name: supUser.name,
       companyName: sup.name,
       email: supUser.email,
       phone: sup.phone,
+      role: "owner",
+      permissions: ["view_orders", "quote_prices", "dispatch_orders"],
       issuedAt: Date.now(),
     })}`;
 

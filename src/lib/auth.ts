@@ -4,6 +4,12 @@ import { NextRequest } from "next/server";
 import { prisma } from "./db-transaction";
 import { APP_CONFIG } from "./config";
 import {
+  getEffectiveSupplierPermissions,
+  hasSupplierPermission,
+  SupplierPermissionKey,
+} from "./supplierRbac";
+import { ensureSupplierAccountForUser } from "./supplierAccount";
+import {
   canAccessBranch,
   getEffectiveAllowedPages,
   getEffectiveMaxDiscount,
@@ -569,13 +575,20 @@ export const CUSTOMER_COOKIE_NAME = "med_pos_customer_session";
 
 export interface SupplierSessionPayload {
   supplierUserId: number;
-  supplierId: number;
+  supplierId: number | null;
+  supplierAccountId: number;
   name: string;
   companyName: string;
   username: string;
   email: string;
   phone: string | null;
+  role: string;
+  permissions: SupplierPermissionKey[];
   issuedAt: number;
+  impersonatedByPlatformUserId?: number;
+  impersonatorName?: string;
+  impersonationReason?: string;
+  impersonationExpiresAt?: number;
 }
 
 export interface CustomerSessionPayload {
@@ -706,7 +719,13 @@ export function verifySupplierToken(token?: string | null): SupplierSessionPaylo
   }
 }
 
-export async function verifySupplierRequest(req: NextRequest): Promise<{
+export async function verifySupplierRequest(
+  req: NextRequest,
+  options?: {
+    requiredPermission?: SupplierPermissionKey;
+    requireOwner?: boolean;
+  }
+): Promise<{
   authorized: boolean;
   status: number;
   message?: string;
@@ -723,11 +742,36 @@ export async function verifySupplierRequest(req: NextRequest): Promise<{
     };
   }
 
+  if (
+    session.impersonatedByPlatformUserId &&
+    session.impersonationExpiresAt &&
+    Date.now() > session.impersonationExpiresAt
+  ) {
+    return {
+      authorized: false,
+      status: 401,
+      message: "CEO Support Session expired (30-minute limit). Please re-launch from Super Admin.",
+      session: null,
+    };
+  }
+
   const dbSupUser = await prisma.supplierUser.findUnique({
     where: { id: session.supplierUserId },
-    select: { active: true, supplierId: true },
+    include: {
+      supplier: { select: { id: true, name: true, storeId: true } },
+      supplierAccount: {
+        select: {
+          id: true,
+          companyName: true,
+          accountStatus: true,
+          suspensionReason: true,
+        },
+      },
+      customRole: { select: { slug: true, permissionsJson: true } },
+    },
   });
-  if (!dbSupUser || !dbSupUser.active || dbSupUser.supplierId !== session.supplierId) {
+
+  if (!dbSupUser || !dbSupUser.active) {
     return {
       authorized: false,
       status: 401,
@@ -736,7 +780,91 @@ export async function verifySupplierRequest(req: NextRequest): Promise<{
     };
   }
 
-  return { authorized: true, status: 200, session };
+  let supplierAccountId = dbSupUser.supplierAccountId;
+  let companyName =
+    dbSupUser.supplierAccount?.companyName || dbSupUser.supplier?.name || session.companyName;
+
+  if (!supplierAccountId) {
+    const ensured = await ensureSupplierAccountForUser(dbSupUser.id);
+    supplierAccountId = ensured.supplierAccountId;
+    const acc = await prisma.supplierAccount.findUnique({
+      where: { id: supplierAccountId },
+      select: { companyName: true, accountStatus: true, suspensionReason: true },
+    });
+    if (acc?.companyName) companyName = acc.companyName;
+    if (acc?.accountStatus === "suspended" || acc?.accountStatus === "archived") {
+      return {
+        authorized: false,
+        status: 403,
+        message: `Your distributor account is paused${
+          acc.suspensionReason ? `: ${acc.suspensionReason}` : ""
+        }. Please contact platform support.`,
+        session: null,
+      };
+    }
+  } else if (
+    dbSupUser.supplierAccount?.accountStatus === "suspended" ||
+    dbSupUser.supplierAccount?.accountStatus === "archived"
+  ) {
+    return {
+      authorized: false,
+      status: 403,
+      message: `Your distributor account is paused${
+        dbSupUser.supplierAccount.suspensionReason
+          ? `: ${dbSupUser.supplierAccount.suspensionReason}`
+          : ""
+      }. Please contact platform support.`,
+      session: null,
+    };
+  }
+
+  const permissions = getEffectiveSupplierPermissions(
+    dbSupUser.role,
+    dbSupUser.permissions,
+    dbSupUser.customRole?.permissionsJson
+  );
+
+  const freshSession: SupplierSessionPayload = {
+    supplierUserId: dbSupUser.id,
+    supplierId: dbSupUser.supplierId ?? null,
+    supplierAccountId,
+    name: dbSupUser.name,
+    companyName,
+    username: dbSupUser.username,
+    email: dbSupUser.email,
+    phone: dbSupUser.phone ?? null,
+    role: dbSupUser.role || "owner",
+    permissions,
+    issuedAt: session.issuedAt,
+    ...(session.impersonatedByPlatformUserId
+      ? {
+          impersonatedByPlatformUserId: session.impersonatedByPlatformUserId,
+          impersonatorName: session.impersonatorName,
+          impersonationReason: session.impersonationReason,
+          impersonationExpiresAt: session.impersonationExpiresAt,
+        }
+      : {}),
+  };
+
+  if (options?.requireOwner && freshSession.role.toLowerCase() !== "owner") {
+    return {
+      authorized: false,
+      status: 403,
+      message: "Only the Distributor Business Owner can perform this action.",
+      session: freshSession,
+    };
+  }
+
+  if (options?.requiredPermission && !hasSupplierPermission(freshSession, options.requiredPermission)) {
+    return {
+      authorized: false,
+      status: 403,
+      message: "You do not have permission for this action. Ask your company owner to update your staff role.",
+      session: freshSession,
+    };
+  }
+
+  return { authorized: true, status: 200, session: freshSession };
 }
 
 export function signCustomerToken(payload: CustomerSessionPayload): string {

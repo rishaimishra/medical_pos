@@ -3,12 +3,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma, runInTransaction } from "@/lib/db-transaction";
 import { logPlatformAudit } from "@/lib/audit";
 import { escapeHtml, sendEmail } from "@/lib/email";
-import { invalidateStoreEntitlements } from "@/lib/entitlements";
+import {
+  invalidateStoreEntitlements,
+  invalidateSupplierEntitlements,
+} from "@/lib/entitlements";
 import {
   calculateSaasTaxFromInclusiveTotal,
   calculateSaasTaxFromSubtotal,
   computeSubscriptionPeriodEnd,
   generateNextSubscriptionInvoiceNo,
+  generateNextSupplierSubscriptionInvoiceNo,
   resolveEffectiveRazorpayCredentials,
   verifyRazorpayWebhookSignature,
 } from "@/lib/razorpay";
@@ -90,6 +94,13 @@ export async function POST(req: NextRequest) {
     const rzpPayId: string | null = payEntity?.id || refEntity?.payment_id || null;
     const rzpOrderId: string | null = payEntity?.order_id || invEntity?.order_id || null;
 
+    const notesAccountType = String(
+      subEntity?.notes?.accountType || payEntity?.notes?.accountType || ""
+    ).toLowerCase();
+    const notesSupplierAccountId = parseInt(
+      String(subEntity?.notes?.supplierAccountId || payEntity?.notes?.supplierAccountId || ""),
+      10
+    );
     const notesStoreId = parseInt(
       String(subEntity?.notes?.storeId || payEntity?.notes?.storeId || ""),
       10
@@ -100,8 +111,284 @@ export async function POST(req: NextRequest) {
     );
 
     let affectedStoreId: number | null = !isNaN(notesStoreId) ? notesStoreId : null;
+    let affectedSupplierAccountId: number | null = !isNaN(notesSupplierAccountId)
+      ? notesSupplierAccountId
+      : null;
     let notifyRetryEmailStoreId: number | null = null;
+    let notifyRetryEmailSupplierAccountId: number | null = null;
     let failureReasonText = "";
+
+    // Check if event belongs to a Supplier Subscription / Payment
+    const matchedSupSub = rzpSubId
+      ? await prisma.supplierSubscription.findUnique({
+          where: { razorpaySubscriptionId: rzpSubId },
+          select: { id: true, supplierAccountId: true },
+        })
+      : null;
+    const matchedSupPay =
+      !matchedSupSub && (rzpPayId || rzpOrderId)
+        ? await prisma.supplierSubscriptionPayment.findFirst({
+            where: rzpPayId
+              ? { razorpayPaymentId: rzpPayId }
+              : { razorpayOrderId: rzpOrderId! },
+            select: { id: true, supplierAccountId: true },
+          })
+        : null;
+
+    const isSupplierEvent =
+      notesAccountType === "supplier" ||
+      Boolean(affectedSupplierAccountId) ||
+      Boolean(matchedSupSub) ||
+      Boolean(matchedSupPay);
+
+    if (isSupplierEvent) {
+      await runInTransaction(async (tx) => {
+        const cfg = await tx.platformConfig.findFirst({ orderBy: { id: "asc" } });
+        const graceDays = cfg?.gracePeriodDays || 7;
+
+        let localSupSub = rzpSubId
+          ? await tx.supplierSubscription.findUnique({
+              where: { razorpaySubscriptionId: rzpSubId },
+              include: { plan: true },
+            })
+          : null;
+
+        if (!localSupSub && affectedSupplierAccountId) {
+          localSupSub = await tx.supplierSubscription.findFirst({
+            where: { supplierAccountId: affectedSupplierAccountId },
+            orderBy: { id: "desc" },
+            include: { plan: true },
+          });
+        }
+
+        if (localSupSub && !affectedSupplierAccountId) {
+          affectedSupplierAccountId = localSupSub.supplierAccountId;
+        } else if (matchedSupPay && !affectedSupplierAccountId) {
+          affectedSupplierAccountId = matchedSupPay.supplierAccountId;
+        }
+
+        const now = new Date();
+
+        if (eventType === "subscription.authenticated" || eventType === "subscription.activated") {
+          if (!localSupSub && affectedSupplierAccountId && !isNaN(notesPlanId)) {
+            const plan = await tx.subscriptionPlan.findUnique({ where: { id: notesPlanId } });
+            if (plan) {
+              const end = computeSubscriptionPeriodEnd(now, plan.billingCycle, plan.intervalCount);
+              localSupSub = await tx.supplierSubscription.create({
+                data: {
+                  supplierAccountId: affectedSupplierAccountId,
+                  planId: plan.id,
+                  status: "active",
+                  billingMode: "razorpay_subscription",
+                  razorpaySubscriptionId: rzpSubId,
+                  razorpayCustomerId: subEntity?.customer_id || null,
+                  currentPeriodStart: now,
+                  currentPeriodEnd: end,
+                  autoRenew: true,
+                },
+                include: { plan: true },
+              });
+            }
+          } else if (localSupSub) {
+            localSupSub = await tx.supplierSubscription.update({
+              where: { id: localSupSub.id },
+              data: {
+                status: "active",
+                graceEndsAt: null,
+                cancelledAt: null,
+                cancelAtPeriodEnd: false,
+                ...(rzpSubId && !localSupSub.razorpaySubscriptionId
+                  ? { razorpaySubscriptionId: rzpSubId }
+                  : {}),
+              },
+              include: { plan: true },
+            });
+          }
+
+          if (localSupSub) {
+            await tx.supplierSubscription.updateMany({
+              where: {
+                supplierAccountId: localSupSub.supplierAccountId,
+                id: { not: localSupSub.id },
+                status: { in: ["active", "trialing", "grace_period"] },
+              },
+              data: { status: "expired", autoRenew: false },
+            });
+          }
+
+          if (affectedSupplierAccountId) {
+            await tx.supplierAccount.update({
+              where: { id: affectedSupplierAccountId },
+              data: { accountStatus: "active", suspensionReason: null, suspendedAt: null },
+            });
+          }
+        } else if (eventType === "subscription.charged" || eventType === "invoice.paid") {
+          let targetPlan = localSupSub?.plan || null;
+          if (!targetPlan && !isNaN(notesPlanId)) {
+            targetPlan = await tx.subscriptionPlan.findUnique({ where: { id: notesPlanId } });
+          }
+
+          if (localSupSub && targetPlan) {
+            const anchor = localSupSub.currentPeriodEnd > now ? localSupSub.currentPeriodEnd : now;
+            const nextEnd = subEntity?.current_end
+              ? new Date(Number(subEntity.current_end) * 1000)
+              : computeSubscriptionPeriodEnd(anchor, targetPlan.billingCycle, targetPlan.intervalCount);
+
+            localSupSub = await tx.supplierSubscription.update({
+              where: { id: localSupSub.id },
+              data: {
+                status: "active",
+                currentPeriodStart: now,
+                currentPeriodEnd: nextEnd,
+                graceEndsAt: null,
+                ...(rzpSubId && !localSupSub.razorpaySubscriptionId
+                  ? { razorpaySubscriptionId: rzpSubId }
+                  : {}),
+              },
+              include: { plan: true },
+            });
+
+            await tx.supplierSubscription.updateMany({
+              where: {
+                supplierAccountId: localSupSub.supplierAccountId,
+                id: { not: localSupSub.id },
+                status: { in: ["active", "trialing", "grace_period"] },
+              },
+              data: { status: "expired", autoRenew: false },
+            });
+
+            await tx.supplierAccount.update({
+              where: { id: localSupSub.supplierAccountId },
+              data: { accountStatus: "active", suspensionReason: null, suspendedAt: null },
+            });
+          }
+
+          if (rzpPayId && (localSupSub || (affectedSupplierAccountId && targetPlan))) {
+            const existingPay = await tx.supplierSubscriptionPayment.findUnique({
+              where: { razorpayPaymentId: rzpPayId },
+            });
+            if (!existingPay) {
+              const targetAccId = localSupSub?.supplierAccountId || affectedSupplierAccountId!;
+              const resolvedPlan = targetPlan!;
+              const basePlanPrice = Number(resolvedPlan.priceInr);
+              const paidInr = payEntity?.amount
+                ? Number(payEntity.amount) / 100
+                : Math.round(basePlanPrice * 1.18 * 100) / 100;
+              const tax =
+                Math.abs(paidInr - basePlanPrice) < 0.5
+                  ? calculateSaasTaxFromSubtotal(basePlanPrice, 18)
+                  : calculateSaasTaxFromInclusiveTotal(paidInr, 18);
+              const invoiceNo = await generateNextSupplierSubscriptionInvoiceNo(tx);
+
+              await tx.supplierSubscriptionPayment.create({
+                data: {
+                  subscriptionId: localSupSub?.id || null,
+                  supplierAccountId: targetAccId,
+                  planId: resolvedPlan.id,
+                  invoiceNo,
+                  amountSubtotal: tax.amountSubtotal,
+                  gstPercent: tax.gstPercent,
+                  gstAmount: tax.gstAmount,
+                  totalAmount: tax.totalAmount,
+                  currency: "INR",
+                  paymentType: localSupSub ? "renewal" : "initial",
+                  status: "captured",
+                  razorpayOrderId: rzpOrderId,
+                  razorpayPaymentId: rzpPayId,
+                  razorpaySubscriptionId: rzpSubId,
+                  razorpaySignatureVerified: true,
+                  paymentMethod: payEntity?.method || "razorpay",
+                  paidAt: now,
+                },
+              });
+            } else if (existingPay.status !== "captured") {
+              await tx.supplierSubscriptionPayment.update({
+                where: { id: existingPay.id },
+                data: { status: "captured", paidAt: now, razorpaySignatureVerified: true },
+              });
+            }
+          }
+        } else if (eventType === "subscription.pending" || eventType === "payment.failed") {
+          const graceUntil = new Date(now.getTime() + graceDays * 24 * 60 * 60 * 1000);
+          failureReasonText =
+            payEntity?.error_description || payEntity?.error_reason || "Subscription renewal charge failed";
+
+          if (localSupSub) {
+            await tx.supplierSubscription.update({
+              where: { id: localSupSub.id },
+              data: { status: "grace_period", graceEndsAt: graceUntil },
+            });
+            await tx.supplierAccount.update({
+              where: { id: localSupSub.supplierAccountId },
+              data: { accountStatus: "grace_period" },
+            });
+            notifyRetryEmailSupplierAccountId = localSupSub.supplierAccountId;
+          } else if (affectedSupplierAccountId) {
+            await tx.supplierAccount.update({
+              where: { id: affectedSupplierAccountId },
+              data: { accountStatus: "grace_period" },
+            });
+            notifyRetryEmailSupplierAccountId = affectedSupplierAccountId;
+          }
+        } else if (eventType === "subscription.halted" || eventType === "subscription.cancelled") {
+          const nextStatus = eventType === "subscription.halted" ? "suspended" : "cancelled";
+          if (localSupSub) {
+            await tx.supplierSubscription.update({
+              where: { id: localSupSub.id },
+              data: { status: nextStatus, cancelledAt: now, autoRenew: false },
+            });
+          }
+        } else if (eventType === "refund.processed") {
+          const targetPaymentId = refEntity?.payment_id || rzpPayId;
+          if (targetPaymentId) {
+            await tx.supplierSubscriptionPayment.updateMany({
+              where: { razorpayPaymentId: targetPaymentId },
+              data: { status: "refunded" },
+            });
+          }
+        }
+
+        await tx.razorpayWebhookEvent.update({
+          where: { eventId },
+          data: { processed: true, processedAt: new Date(), errorMessage: null },
+        });
+      });
+
+      if (affectedSupplierAccountId) {
+        invalidateSupplierEntitlements(affectedSupplierAccountId);
+      }
+
+      await logPlatformAudit({
+        action: `SUPPLIER_RAZORPAY_WEBHOOK_${eventType.toUpperCase().replace(/[^A-Z0-9_]/g, "_")}`,
+        entity: "razorpay_webhook_events",
+        details: { eventId, eventType, affectedSupplierAccountId, rzpSubId, rzpPayId },
+      });
+
+      if (notifyRetryEmailSupplierAccountId) {
+        const acc = await prisma.supplierAccount.findUnique({
+          where: { id: notifyRetryEmailSupplierAccountId },
+          select: { companyName: true, email: true },
+        });
+        if (acc?.email) {
+          sendEmail({
+            to: acc.email,
+            subject: `[Action Required] Distributor Plan Payment Failed — 7-Day Grace Period (${acc.companyName})`,
+            html: `<p>Your distributor subscription payment failed (${escapeHtml(
+              failureReasonText
+            )}).</p><p>You have a <strong>7-day grace period</strong>. Please update your payment at <strong>/supplier/billing</strong>.</p>`,
+            text: `Your distributor plan payment failed (${failureReasonText}). Update payment at /supplier/billing.`,
+          }).catch(() => {});
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        eventId,
+        eventType,
+        scope: "supplier",
+        processed: true,
+      });
+    }
 
     await runInTransaction(async (tx) => {
       const cfg = await tx.platformConfig.findFirst({ orderBy: { id: "asc" } });

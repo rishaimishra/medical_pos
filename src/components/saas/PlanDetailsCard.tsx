@@ -13,11 +13,11 @@ import {
 import {
   SAAS_FEATURE_REGISTRY,
   QUOTA_RESOURCE_REGISTRY,
-  type FeatureMeta,
-  type QuotaMeta,
 } from "@/lib/saasFeatures";
 import FeatureInfoModal, {
   FeatureInfoButton,
+  type AnyFeatureMeta,
+  type AnyQuotaMeta,
   type InfoModalTarget,
 } from "@/components/saas/FeatureInfoModal";
 
@@ -30,6 +30,7 @@ function formatInr(val: number): string {
 
 export interface PlanCardData {
   id?: number | string;
+  planScope?: "store" | "supplier" | string;
   code?: string;
   name?: string;
   tagline?: string | null;
@@ -68,6 +69,11 @@ function formatQuotaValue(limit: number, unit: string, compact = false): string 
   if (compact && unit === "branches") return limit.toLocaleString("en-IN");
   if (compact && unit === "users") return limit.toLocaleString("en-IN");
   if (compact && unit === "offers") return limit.toLocaleString("en-IN");
+  if (compact && (unit === "stores" || unit === "items" || unit === "orders/mo")) {
+    return unit === "orders/mo"
+      ? `${limit.toLocaleString("en-IN")}/mo`
+      : limit.toLocaleString("en-IN");
+  }
   return `${limit.toLocaleString("en-IN")} ${unit}`;
 }
 
@@ -85,8 +91,8 @@ function formatBillingPeriod(cycle?: string, intervalCount = 1): string {
 
 export interface PlanDetailsCardProps {
   plan: PlanCardData;
-  featureRegistry?: FeatureMeta[];
-  quotaRegistry?: QuotaMeta[];
+  featureRegistry?: AnyFeatureMeta[];
+  quotaRegistry?: AnyQuotaMeta[];
   isCurrent?: boolean;
   isHighlighted?: boolean;
   isMuted?: boolean;
@@ -136,7 +142,9 @@ export default function PlanDetailsCard({
 
   const rawPrice = Number(plan?.priceInr ?? 0);
   const displayPrice = effectivePriceInr !== undefined ? effectivePriceInr : rawPrice;
+  const isSupplierPlan = plan?.planScope === "supplier" || String(plan?.code || "").startsWith("SUPPLIER_");
   const isFreeTrial = plan?.code === "FREE_TRIAL" || (rawPrice <= 0 && Number(plan?.trialDays || 0) > 0);
+  const isForeverFree = rawPrice <= 0 && !isFreeTrial;
 
   const includedFeatures = useMemo(
     () => featuresMeta.filter((f) => Boolean(plan?.features?.[f.key])),
@@ -298,11 +306,13 @@ export default function PlanDetailsCard({
                     compact ? "text-2xl" : "text-2xl sm:text-3xl"
                   } font-black text-slate-900 tracking-tight`}
                 >
-                  {isFreeTrial ? "Free (₹0)" : formatInr(displayPrice)}
+                  {isFreeTrial || isForeverFree ? "Free (₹0)" : formatInr(displayPrice)}
                 </span>
                 <span className="text-[11px] font-semibold text-slate-600">
                   {isFreeTrial
                     ? `for ${plan?.trialDays || 14} days`
+                    : isForeverFree
+                    ? "forever free"
                     : `${formatBillingPeriod(plan?.billingCycle, plan?.intervalCount)}${
                         showGstNote ? " +18% GST" : ""
                       }`}
@@ -339,7 +349,7 @@ export default function PlanDetailsCard({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <h4 className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                Store Limits
+                {isSupplierPlan ? "Distributor Limits" : "Store Limits"}
               </h4>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -431,6 +441,7 @@ export default function PlanDetailsCard({
                             feature: feat,
                             planName: String(plan?.name || ""),
                             included: true,
+                            scope: isSupplierPlan ? "supplier" : "store",
                           })
                         }
                       />
@@ -466,6 +477,7 @@ export default function PlanDetailsCard({
                             feature: feat,
                             planName: String(plan?.name || ""),
                             included: false,
+                            scope: isSupplierPlan ? "supplier" : "store",
                           })
                         }
                       />

@@ -16,10 +16,10 @@ import {
 } from "lucide-react";
 import { toast } from "@/stores/useToastStore";
 import type { FeatureMeta, QuotaMeta } from "@/lib/saasFeatures";
+import type { AnyFeatureMeta, AnyQuotaMeta, InfoModalTarget } from "@/components/saas/FeatureInfoModal";
 import PlanDetailsCard from "@/components/saas/PlanDetailsCard";
 import FeatureInfoModal, {
   FeatureInfoButton,
-  type InfoModalTarget,
 } from "@/components/saas/FeatureInfoModal";
 
 const BILLING_CYCLES = [
@@ -29,21 +29,35 @@ const BILLING_CYCLES = [
   { value: "lifetime", label: "One-Time / Lifetime" },
 ];
 
-const FEATURE_CATEGORY_LABELS: Record<FeatureMeta["category"], string> = {
+const FEATURE_CATEGORY_LABELS: Record<string, string> = {
   "Core POS & Stock": "Counter Billing & Stock",
   "Portals & Messaging": "Branches, Portals & Chat",
   "Compliance & Exports": "GST, Labels & Downloads",
   "Analytics & Governance": "Profit, Accounts & Backups",
+  "Basic Orders": "Basic Orders & Chat",
+  "Money & Payments": "Money & Khata",
+  "Fast Delivery & Offers": "Fast Delivery & Offers",
+  "Expiry & Returns": "Expiry & Returns",
+  "Team & Reports": "Team & Reports",
 };
 
-const FEATURE_CATEGORIES: FeatureMeta["category"][] = [
+const STORE_FEATURE_CATEGORIES = [
   "Core POS & Stock",
   "Portals & Messaging",
   "Compliance & Exports",
   "Analytics & Governance",
 ];
 
+const SUPPLIER_FEATURE_CATEGORIES = [
+  "Basic Orders",
+  "Money & Payments",
+  "Fast Delivery & Offers",
+  "Expiry & Returns",
+  "Team & Reports",
+];
+
 export default function SuperAdminPlansPage() {
+  const [planScope, setPlanScope] = useState<"store" | "supplier">("store");
   const [loading, setLoading] = useState(true);
   const [reconciling, setReconciling] = useState(false);
   const [syncingId, setSyncingId] = useState<number | null>(null);
@@ -51,8 +65,8 @@ export default function SuperAdminPlansPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const [plans, setPlans] = useState<any[]>([]);
-  const [featureRegistry, setFeatureRegistry] = useState<FeatureMeta[]>([]);
-  const [quotaRegistry, setQuotaRegistry] = useState<QuotaMeta[]>([]);
+  const [featureRegistry, setFeatureRegistry] = useState<AnyFeatureMeta[]>([]);
+  const [quotaRegistry, setQuotaRegistry] = useState<AnyQuotaMeta[]>([]);
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -63,7 +77,7 @@ export default function SuperAdminPlansPage() {
   const loadPlans = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/super-admin/plans", { cache: "no-store" });
+      const res = await fetch(`/api/super-admin/plans?scope=${planScope}`, { cache: "no-store" });
       const json = await res.json();
       if (!json.success) {
         toast.error(json.message || "Failed to load subscription plans");
@@ -77,7 +91,7 @@ export default function SuperAdminPlansPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [planScope]);
 
   useEffect(() => {
     loadPlans();
@@ -86,19 +100,24 @@ export default function SuperAdminPlansPage() {
   const openCreateModal = () => {
     const defaultFeatures: Record<string, boolean> = {};
     featureRegistry.forEach((f) => {
-      defaultFeatures[f.key] = f.key === "posBilling" || f.recommendedTier === "Starter";
+      if (planScope === "supplier") {
+        defaultFeatures[f.key] = f.recommendedTier === "Free";
+      } else {
+        defaultFeatures[f.key] = f.key === "posBilling" || f.recommendedTier === "Starter";
+      }
     });
     setEditingPlan(null);
     setForm({
+      planScope,
       code: "",
       name: "",
       tagline: "",
       description: "",
       billingCycle: "monthly",
       intervalCount: 1,
-      priceInr: 999,
+      priceInr: planScope === "supplier" ? 499 : 999,
       setupFeeInr: 0,
-      trialDays: 14,
+      trialDays: planScope === "supplier" ? 0 : 14,
       sortOrder: (plans.length + 1) * 10,
       isPublic: true,
       isRecommended: false,
@@ -111,6 +130,11 @@ export default function SuperAdminPlansPage() {
       maxRxStorageMb: 500,
       maxCustomers: -1,
       maxDiscountSchemes: 5,
+      maxConnectedStores: 20,
+      maxSupplierStaff: 3,
+      maxCatalogSkus: 1000,
+      maxMonthlyOrders: 500,
+      maxActiveSchemes: 5,
       features: defaultFeatures,
     });
     setModalOpen(true);
@@ -119,6 +143,7 @@ export default function SuperAdminPlansPage() {
   const openEditModal = (plan: any) => {
     setEditingPlan(plan);
     setForm({
+      planScope: plan.planScope || planScope,
       code: plan.code,
       name: plan.name,
       tagline: plan.tagline || "",
@@ -140,7 +165,21 @@ export default function SuperAdminPlansPage() {
       maxRxStorageMb: plan.maxRxStorageMb,
       maxCustomers: plan.maxCustomers,
       maxDiscountSchemes: plan.maxDiscountSchemes,
-      features: { ...(plan.features || {}), posBilling: true },
+      maxConnectedStores: plan.maxConnectedStores ?? 2,
+      maxSupplierStaff: plan.maxSupplierStaff ?? 1,
+      maxCatalogSkus: plan.maxCatalogSkus ?? 0,
+      maxMonthlyOrders: plan.maxMonthlyOrders ?? 50,
+      maxActiveSchemes: plan.maxActiveSchemes ?? 0,
+      features:
+        plan.planScope === "supplier" || planScope === "supplier"
+          ? {
+              ...(plan.features || {}),
+              supplierPoFulfillment: true,
+              supplierDispatchTracking: true,
+              supplierStoreChat: true,
+              supplierSuppliedBatchesBasic: true,
+            }
+          : { ...(plan.features || {}), posBilling: true },
     });
     setModalOpen(true);
   };
@@ -275,6 +314,30 @@ export default function SuperAdminPlansPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl bg-white border border-slate-200 p-1">
+            <button
+              type="button"
+              onClick={() => setPlanScope("store")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                planScope === "store"
+                  ? "bg-teal-700 text-white"
+                  : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              Pharmacy Plans
+            </button>
+            <button
+              type="button"
+              onClick={() => setPlanScope("supplier")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                planScope === "supplier"
+                  ? "bg-[#283566] text-white"
+                  : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              Distributor Plans
+            </button>
+          </div>
           <button
             onClick={handleReconcileAll}
             disabled={reconciling || plans.length === 0}
@@ -715,7 +778,7 @@ export default function SuperAdminPlansPage() {
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {FEATURE_CATEGORIES.map((category) => {
+                  {(planScope === "supplier" ? SUPPLIER_FEATURE_CATEGORIES : STORE_FEATURE_CATEGORIES).map((category) => {
                     const items = featureRegistry.filter((f) => f.category === category);
                     if (items.length === 0) return null;
                     return (
@@ -725,7 +788,12 @@ export default function SuperAdminPlansPage() {
                         </div>
                         <div className="space-y-2">
                           {items.map((feat) => {
-                            const lockedCore = feat.key === "posBilling";
+                            const lockedCore =
+                              feat.key === "posBilling" ||
+                              feat.key === "supplierPoFulfillment" ||
+                              feat.key === "supplierDispatchTracking" ||
+                              feat.key === "supplierStoreChat" ||
+                              feat.key === "supplierSuppliedBatchesBasic";
                             const checked = lockedCore ? true : Boolean(form.features?.[feat.key]);
                             return (
                               <label

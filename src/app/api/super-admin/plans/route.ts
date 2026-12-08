@@ -3,14 +3,25 @@ import { prisma } from "@/lib/prisma";
 import { verifySuperAdminRequest } from "@/lib/auth";
 import { verifySameOrigin } from "@/lib/platformConfig";
 import { getClientIp, logPlatformAudit } from "@/lib/audit";
-import { invalidateStoreEntitlements } from "@/lib/entitlements";
+import {
+  invalidateStoreEntitlements,
+  invalidateSupplierEntitlements,
+} from "@/lib/entitlements";
 import { isRazorpayConfiguredAsync, syncPlanToRazorpay } from "@/lib/razorpay";
 import {
   QUOTA_RESOURCE_REGISTRY,
   SAAS_FEATURE_REGISTRY,
   buildEmptyFeatureFlags,
+  ensureDefaultPlansSeeded,
   parseFeaturesJson,
 } from "@/lib/saasFeatures";
+import {
+  SUPPLIER_FEATURE_REGISTRY,
+  SUPPLIER_QUOTA_REGISTRY,
+  buildEmptySupplierFeatureFlags,
+  ensureDefaultSupplierPlansSeeded,
+  parseSupplierFeaturesJson,
+} from "@/lib/supplierFeatures";
 
 const ALLOWED_CYCLES = new Set(["monthly", "quarterly", "yearly", "lifetime"]);
 
@@ -23,12 +34,29 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
   }
 
+  const scopeParam = (new URL(req.url).searchParams.get("scope") || "store").toLowerCase();
+  const planScope = scopeParam === "supplier" ? "supplier" : "store";
+
   try {
-    const [plans, activeSubGroups] = await Promise.all([
+    if (planScope === "supplier") {
+      await ensureDefaultSupplierPlansSeeded().catch(() => {});
+    } else {
+      await ensureDefaultPlansSeeded().catch(() => {});
+    }
+
+    const [plans, activeStoreSubGroups, activeSupplierSubGroups] = await Promise.all([
       prisma.subscriptionPlan.findMany({
+        where: { planScope },
         orderBy: [{ sortOrder: "asc" }, { priceInr: "asc" }, { id: "asc" }],
         include: {
-          _count: { select: { subscriptions: true, payments: true } },
+          _count: {
+            select: {
+              subscriptions: true,
+              payments: true,
+              supplierSubscriptions: true,
+              supplierPayments: true,
+            },
+          },
         },
       }),
       prisma.storeSubscription.groupBy({
@@ -36,24 +64,36 @@ export async function GET(req: NextRequest) {
         where: { status: { in: ["active", "trialing", "grace_period"] } },
         _count: { _all: true },
       }),
+      prisma.supplierSubscription.groupBy({
+        by: ["planId"],
+        where: { status: { in: ["active", "trialing", "grace_period"] } },
+        _count: { _all: true },
+      }),
     ]);
 
     const activeMap = new Map<number, number>();
-    activeSubGroups.forEach((g) => activeMap.set(g.planId, g._count._all));
+    activeStoreSubGroups.forEach((g) => activeMap.set(g.planId, (activeMap.get(g.planId) || 0) + g._count._all));
+    activeSupplierSubGroups.forEach((g) => activeMap.set(g.planId, (activeMap.get(g.planId) || 0) + g._count._all));
 
     return NextResponse.json({
       success: true,
+      planScope,
       plans: plans.map((p) => ({
         ...p,
         priceInr: Number(p.priceInr),
         setupFeeInr: Number(p.setupFeeInr),
-        features: parseFeaturesJson(p.featuresJson),
+        features:
+          p.planScope === "supplier"
+            ? parseSupplierFeaturesJson(p.featuresJson)
+            : parseFeaturesJson(p.featuresJson),
         activeSubscribers: activeMap.get(p.id) || 0,
-        totalSubscriptions: p._count.subscriptions,
-        totalPayments: p._count.payments,
+        totalSubscriptions:
+          p.planScope === "supplier" ? p._count.supplierSubscriptions : p._count.subscriptions,
+        totalPayments:
+          p.planScope === "supplier" ? p._count.supplierPayments : p._count.payments,
       })),
-      featureRegistry: SAAS_FEATURE_REGISTRY,
-      quotaRegistry: QUOTA_RESOURCE_REGISTRY,
+      featureRegistry: planScope === "supplier" ? SUPPLIER_FEATURE_REGISTRY : SAAS_FEATURE_REGISTRY,
+      quotaRegistry: planScope === "supplier" ? SUPPLIER_QUOTA_REGISTRY : QUOTA_RESOURCE_REGISTRY,
     });
   } catch (err: any) {
     console.error("[GET /api/super-admin/plans Error]:", err);
@@ -128,11 +168,23 @@ export async function POST(req: NextRequest) {
       return n;
     };
 
+    const planScope = String(body.planScope || "store").toLowerCase() === "supplier" ? "supplier" : "store";
     const incomingFeatures = body.features && typeof body.features === "object" ? body.features : {};
-    const mergedFeatures = { ...buildEmptyFeatureFlags(false), ...incomingFeatures, posBilling: true };
+    const mergedFeatures =
+      planScope === "supplier"
+        ? {
+            ...buildEmptySupplierFeatureFlags(false),
+            ...incomingFeatures,
+            supplierPoFulfillment: true,
+            supplierDispatchTracking: true,
+            supplierStoreChat: true,
+            supplierSuppliedBatchesBasic: true,
+          }
+        : { ...buildEmptyFeatureFlags(false), ...incomingFeatures, posBilling: true };
 
     const created = await prisma.subscriptionPlan.create({
       data: {
+        planScope,
         code,
         name,
         tagline,
@@ -155,6 +207,11 @@ export async function POST(req: NextRequest) {
         maxRxStorageMb: parseLimit(body.maxRxStorageMb, 250),
         maxCustomers: parseLimit(body.maxCustomers, -1),
         maxDiscountSchemes: parseLimit(body.maxDiscountSchemes, 5),
+        maxConnectedStores: parseLimit(body.maxConnectedStores, 2),
+        maxSupplierStaff: parseLimit(body.maxSupplierStaff, 1),
+        maxCatalogSkus: parseLimit(body.maxCatalogSkus, 0),
+        maxMonthlyOrders: parseLimit(body.maxMonthlyOrders, 50),
+        maxActiveSchemes: parseLimit(body.maxActiveSchemes, 0),
         featuresJson: JSON.stringify(mergedFeatures),
       },
     });
@@ -171,7 +228,11 @@ export async function POST(req: NextRequest) {
       if (refreshed) finalPlan = refreshed;
     }
 
-    invalidateStoreEntitlements();
+    if (planScope === "supplier") {
+      invalidateSupplierEntitlements();
+    } else {
+      invalidateStoreEntitlements();
+    }
 
     await logPlatformAudit({
       platformUserId: auth.session.platformUserId,
@@ -196,7 +257,10 @@ export async function POST(req: NextRequest) {
           ...finalPlan,
           priceInr: Number(finalPlan.priceInr),
           setupFeeInr: Number(finalPlan.setupFeeInr),
-          features: parseFeaturesJson(finalPlan.featuresJson),
+          features:
+            finalPlan.planScope === "supplier"
+              ? parseSupplierFeaturesJson(finalPlan.featuresJson)
+              : parseFeaturesJson(finalPlan.featuresJson),
         },
       },
       { status: 201 }

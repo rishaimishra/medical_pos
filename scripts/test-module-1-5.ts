@@ -252,7 +252,7 @@ async function runModule15Tests() {
       include: { supplier: true },
     });
     assert(
-      supUser.username === "test_sup_user_15" && supUser.supplier.name === "Cipla Pharmaceuticals Test",
+      supUser.username === "test_sup_user_15" && supUser.supplier?.name === "Cipla Pharmaceuticals Test",
       "Supplier Portal user successfully created with affiliated vendor company link"
     );
 

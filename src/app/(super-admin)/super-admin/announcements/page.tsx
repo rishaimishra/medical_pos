@@ -37,13 +37,16 @@ export default function SuperAdminAnnouncementsPage() {
 
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [stores, setStores] = useState<{ id: number; storeName: string }[]>([]);
-  const [plans, setPlans] = useState<{ code: string; name: string }[]>([]);
+  const [supplierAccounts, setSupplierAccounts] = useState<{ id: number; companyName: string }[]>([]);
+  const [plans, setPlans] = useState<{ code: string; name: string; planScope?: string }[]>([]);
 
   const [form, setForm] = useState({
     title: "",
     message: "",
     severity: "info",
+    targetAudience: "stores",
     targetStoreId: "",
+    targetSupplierAccountId: "",
     targetPlanCode: "",
     expiresAt: "",
   });
@@ -58,6 +61,7 @@ export default function SuperAdminAnnouncementsPage() {
       } else {
         setAnnouncements(json.announcements || []);
         setStores(json.stores || []);
+        setSupplierAccounts(json.supplierAccounts || []);
         setPlans(json.plans || []);
       }
     } catch {
@@ -83,7 +87,12 @@ export default function SuperAdminAnnouncementsPage() {
         title: form.title.trim(),
         message: form.message.trim(),
         severity: form.severity,
-        targetStoreId: form.targetStoreId ? Number(form.targetStoreId) : null,
+        targetAudience: form.targetAudience,
+        targetStoreId: form.targetAudience !== "suppliers" && form.targetStoreId ? Number(form.targetStoreId) : null,
+        targetSupplierAccountId:
+          form.targetAudience !== "stores" && form.targetSupplierAccountId
+            ? Number(form.targetSupplierAccountId)
+            : null,
         targetPlanCode: form.targetPlanCode || null,
         expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
       };
@@ -96,12 +105,14 @@ export default function SuperAdminAnnouncementsPage() {
       if (!json.success) {
         toast.error(json.message || "Failed to publish announcement");
       } else {
-        toast.success("Broadcast published to store admin notifications!");
+        toast.success("Notice sent to notification bells!");
         setForm({
           title: "",
           message: "",
           severity: "info",
+          targetAudience: "stores",
           targetStoreId: "",
+          targetSupplierAccountId: "",
           targetPlanCode: "",
           expiresAt: "",
         });
@@ -217,22 +228,64 @@ export default function SuperAdminAnnouncementsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Target Store</label>
-              <select
-                value={form.targetStoreId}
-                onChange={(e) => setForm((s) => ({ ...s, targetStoreId: e.target.value }))}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
-              >
-                <option value="">All Stores (Global)</option>
-                {stores.map((s) => (
-                  <option key={s.id} value={String(s.id)}>
-                    #{s.id} — {s.storeName}
-                  </option>
-                ))}
-              </select>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Send To</label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: "stores", label: "Pharmacies" },
+                { id: "suppliers", label: "Distributors" },
+                { id: "all", label: "Everyone" },
+              ].map((aud) => (
+                <button
+                  key={aud.id}
+                  type="button"
+                  onClick={() => setForm((s) => ({ ...s, targetAudience: aud.id }))}
+                  className={`py-2 px-3 rounded-lg border text-xs font-bold cursor-pointer ${
+                    form.targetAudience === aud.id
+                      ? "bg-teal-700 text-white border-teal-700"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                  }`}
+                >
+                  {aud.label}
+                </button>
+              ))}
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {form.targetAudience === "suppliers" ? (
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Target Distributor</label>
+                <select
+                  value={form.targetSupplierAccountId}
+                  onChange={(e) => setForm((s) => ({ ...s, targetSupplierAccountId: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
+                >
+                  <option value="">All Distributors</option>
+                  {supplierAccounts.map((sa) => (
+                    <option key={sa.id} value={String(sa.id)}>
+                      #{sa.id} — {sa.companyName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Target Store</label>
+                <select
+                  value={form.targetStoreId}
+                  onChange={(e) => setForm((s) => ({ ...s, targetStoreId: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
+                >
+                  <option value="">All Stores (Global)</option>
+                  {stores.map((s) => (
+                    <option key={s.id} value={String(s.id)}>
+                      #{s.id} — {s.storeName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Send to Which Plan</label>
               <select

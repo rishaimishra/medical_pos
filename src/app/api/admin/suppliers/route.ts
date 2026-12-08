@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db-transaction";
 import { verifyAdminRequest } from "@/lib/auth";
 import { logAudit, getClientIp } from "@/lib/audit";
 import { hasPermission } from "@/lib/rbac";
-import { checkStoreQuota } from "@/lib/entitlements";
+import { checkStoreQuota, resolveSupplierEntitlements } from "@/lib/entitlements";
 
 function isValidPhone(phone: string): boolean {
   const digits = phone.replace(/\D/g, "");
@@ -96,6 +96,22 @@ export async function GET(req: NextRequest) {
               purchaseOrders: true,
               payments: true,
               supplierUsers: true,
+              creditNotes: true,
+            },
+          },
+          supplierAccount: {
+            select: {
+              id: true,
+              inviteCode: true,
+              isVerifiedDirectory: true,
+              city: true,
+              state: true,
+            },
+          },
+          creditNotes: {
+            select: {
+              id: true,
+              amount: true,
             },
           },
           purchaseOrders: {
@@ -130,13 +146,14 @@ export async function GET(req: NextRequest) {
 
     // Calculate Financial Aggregates per supplier
     const enrichedSuppliers = suppliers.map((sup) => {
-      // Total purchases from confirmed, shipped, received POs
+      // Total purchases from confirmed, shipped, received POs (matches Distributor Khata)
       const totalPurchased = sup.purchaseOrders
-        .filter((po) => po.status !== "cancelled" && po.status !== "draft")
+        .filter((po) => ["confirmed", "shipped", "received"].includes(po.status))
         .reduce((sum, po) => sum + Number(po.total || 0), 0);
 
       const totalPaid = sup.payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-      const outstandingBalance = Math.max(0, totalPurchased - totalPaid);
+      const totalCreditNotes = (sup.creditNotes || []).reduce((sum, c) => sum + Number(c.amount || 0), 0);
+      const outstandingBalance = Math.max(0, totalPurchased - totalPaid - totalCreditNotes);
 
       return {
         id: sup.id,
@@ -148,12 +165,16 @@ export async function GET(req: NextRequest) {
         gstNo: sup.gstNo,
         dlNo: sup.dlNo,
         paymentTerms: sup.paymentTerms,
+        connectionStatus: sup.connectionStatus,
+        supplierAccountId: sup.supplierAccountId,
+        supplierAccount: sup.supplierAccount || null,
         batchesCount: sup._count.batches,
         purchaseOrdersCount: sup._count.purchaseOrders,
         paymentsCount: sup._count.payments,
         portalUsersCount: sup._count.supplierUsers,
         totalPurchased: Math.round(totalPurchased * 100) / 100,
         totalPaid: Math.round(totalPaid * 100) / 100,
+        totalCreditNotes: Math.round(totalCreditNotes * 100) / 100,
         outstandingBalance: Math.round(outstandingBalance * 100) / 100,
         portalUser: sup.supplierUsers[0] || null,
         createdAt: sup.createdAt,
@@ -171,6 +192,9 @@ export async function GET(req: NextRequest) {
         payments: {
           select: { amount: true, paymentDate: true },
         },
+        creditNotes: {
+          select: { amount: true },
+        },
       },
     });
 
@@ -179,18 +203,21 @@ export async function GET(req: NextRequest) {
 
     let totalAccountsPayable = 0;
     let totalPurchasesThisMonth = 0;
+    let pendingJoinCount = 0;
 
     for (const sup of allSuppliersForKpis) {
+      if (sup.connectionStatus === "pending_store_approval") pendingJoinCount++;
       const supPurchases = sup.purchaseOrders
-        .filter((po) => po.status !== "cancelled" && po.status !== "draft")
+        .filter((po) => ["confirmed", "shipped", "received"].includes(po.status))
         .reduce((sum, po) => sum + Number(po.total || 0), 0);
       const supPayments = sup.payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-      const balance = Math.max(0, supPurchases - supPayments);
+      const supCredits = (sup.creditNotes || []).reduce((sum, c) => sum + Number(c.amount || 0), 0);
+      const balance = Math.max(0, supPurchases - supPayments - supCredits);
       totalAccountsPayable += balance;
 
       // Month-to-date purchases
       const mtdPurchases = sup.purchaseOrders
-        .filter((po) => po.status !== "cancelled" && po.status !== "draft" && new Date(po.poDate) >= firstDayOfMonth)
+        .filter((po) => ["confirmed", "shipped", "received"].includes(po.status) && new Date(po.poDate) >= firstDayOfMonth)
         .reduce((sum, po) => sum + Number(po.total || 0), 0);
       totalPurchasesThisMonth += mtdPurchases;
     }
@@ -216,6 +243,7 @@ export async function GET(req: NextRequest) {
         totalAccountsPayable: Math.round(totalAccountsPayable * 100) / 100,
         totalPurchasesThisMonth: Math.round(totalPurchasesThisMonth * 100) / 100,
         activePortalUsers: totalActivePortalUsers,
+        pendingJoinCount,
       },
     });
   } catch (error: any) {
@@ -243,6 +271,97 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+
+    // Link existing Distributor Account using their Invite Code
+    if (body.action === "link_by_invite_code" || body.inviteCode) {
+      const inviteCode = String(body.inviteCode || "").trim().toUpperCase();
+      if (!inviteCode) {
+        return NextResponse.json({ success: false, message: "Distributor Invite Code is required." }, { status: 400 });
+      }
+      const storeId = auth.session.storeId ?? null;
+      if (!storeId) {
+        return NextResponse.json({ success: false, message: "Store context is required to link distributors." }, { status: 400 });
+      }
+
+      const account = await prisma.supplierAccount.findUnique({ where: { inviteCode } });
+      if (!account) {
+        return NextResponse.json(
+          { success: false, message: `No distributor found matching invite code '${inviteCode}'.` },
+          { status: 404 }
+        );
+      }
+
+      const existingLink = await prisma.supplier.findFirst({
+        where: { storeId, supplierAccountId: account.id },
+      });
+
+      const supEnt = await resolveSupplierEntitlements(account.id);
+      const linkedCount = await prisma.supplier.count({
+        where: { supplierAccountId: account.id, connectionStatus: "linked" },
+      });
+      const canAutoLink =
+        supEnt.limits.maxConnectedStores === -1 || linkedCount < supEnt.limits.maxConnectedStores;
+      const targetStatus = canAutoLink ? "linked" : "pending_supplier_approval";
+
+      if (existingLink) {
+        if (existingLink.connectionStatus === "linked") {
+          return NextResponse.json({
+            success: true,
+            message: `${account.companyName} is already connected to your pharmacy!`,
+            supplier: existingLink,
+          });
+        }
+        const updated = await prisma.supplier.update({
+          where: { id: existingLink.id },
+          data: { connectionStatus: targetStatus },
+        });
+        return NextResponse.json({
+          success: true,
+          message:
+            targetStatus === "linked"
+              ? `Connected with ${account.companyName}! Their orders & price list are now synced.`
+              : `Invitation sent to ${account.companyName}. They need to accept it inside their portal.`,
+          supplier: updated,
+        });
+      }
+
+      const created = await prisma.supplier.create({
+        data: {
+          storeId,
+          supplierAccountId: account.id,
+          connectionStatus: targetStatus,
+          name: account.companyName,
+          contact: account.contactName || account.companyName,
+          phone: account.phone,
+          email: account.email,
+          address: account.address,
+          gstNo: account.gstNo,
+          dlNo: account.dlNo,
+          paymentTerms: account.defaultPaymentTerms || 30,
+        },
+      });
+
+      await logAudit({
+        storeId,
+        userId: auth.session.userId,
+        branchId: auth.session.branchId,
+        action: "SUPPLIER_LINKED_BY_CODE",
+        entity: "supplier",
+        entityId: created.id,
+        details: { inviteCode, supplierAccountId: account.id, status: targetStatus },
+        ipAddress: getClientIp(req),
+      });
+
+      return NextResponse.json({
+        success: true,
+        message:
+          targetStatus === "linked"
+            ? `Connected with ${account.companyName}! You can now send POs and see their Price List.`
+            : `Invitation sent to ${account.companyName}! They must confirm on their side (plan connection slot limit reached).`,
+        supplier: created,
+      });
+    }
+
     const name = (body.name || "").trim();
     const contact = (body.contact || "").trim() || null;
     const phone = (body.phone || "").trim();
@@ -359,6 +478,32 @@ export async function PUT(req: NextRequest) {
     const existing = await prisma.supplier.findUnique({ where: { id } });
     if (!existing || (auth.session.storeId && existing.storeId !== auth.session.storeId)) {
       return NextResponse.json({ success: false, message: "Supplier not found" }, { status: 404 });
+    }
+
+    // Approve or decline a distributor's connection request
+    if (body.action === "approve_join" || body.action === "reject_join") {
+      const nextStatus = body.action === "approve_join" ? "linked" : "unlinked";
+      const updatedJoin = await prisma.supplier.update({
+        where: { id },
+        data: { connectionStatus: nextStatus },
+      });
+      await logAudit({
+        storeId: auth.session.storeId ?? null,
+        userId: auth.session.userId,
+        branchId: auth.session.branchId,
+        action: body.action === "approve_join" ? "SUPPLIER_JOIN_APPROVED" : "SUPPLIER_JOIN_REJECTED",
+        entity: "supplier",
+        entityId: id,
+        ipAddress: getClientIp(req),
+      });
+      return NextResponse.json({
+        success: true,
+        message:
+          nextStatus === "linked"
+            ? `${existing.name} is now connected with your pharmacy!`
+            : `Connection request from ${existing.name} declined.`,
+        supplier: updatedJoin,
+      });
     }
 
     const name = body.name !== undefined ? (body.name || "").trim() : existing.name;

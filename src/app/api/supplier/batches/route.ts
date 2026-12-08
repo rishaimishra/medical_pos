@@ -1,29 +1,73 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifySupplierRequest } from "@/lib/auth";
-import { requireSupplierPortalFeature } from "@/lib/entitlements";
+import { requireSupplierFeature } from "@/lib/entitlements";
+import { getLinkedStoreSupplierContext } from "@/lib/supplierAccount";
 
 /**
  * GET /api/supplier/batches
- * Returns active/recent inventory batches supplied by the logged-in supplier,
- * plus top supplied medicines summary for the Supplier Portal dashboard.
+ * Returns supplied batches across all connected pharmacies + near-expiry alerts (Premium).
  */
 export async function GET(req: NextRequest) {
-  const auth = await verifySupplierRequest(req);
+  const auth = await verifySupplierRequest(req, { requiredPermission: "view_orders" });
   if (!auth.authorized || !auth.session) {
     return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
   }
 
-  const gate = await requireSupplierPortalFeature(auth.session.supplierId, "supplierPortalAndGrn");
-  if (!gate.allowed) return gate.response!;
-
   const { searchParams } = new URL(req.url);
   const search = (searchParams.get("search") || "").trim();
+  const storeIdParam = searchParams.get("storeId");
+  const mode = (searchParams.get("mode") || "all").toLowerCase();
+
+  if (mode === "expiry_alerts") {
+    const expGate = await requireSupplierFeature(
+      auth.session.supplierAccountId,
+      "supplierNearExpiryAlerts"
+    );
+    if (!expGate.allowed) return expGate.response!;
+  }
 
   try {
+    const linkedCtx = await getLinkedStoreSupplierContext(
+      auth.session.supplierAccountId,
+      auth.session.supplierId
+    );
+
+    let scopedSupplierIds = linkedCtx.supplierIds;
+    if (storeIdParam && storeIdParam !== "all") {
+      const targetStoreId = parseInt(storeIdParam, 10);
+      if (!isNaN(targetStoreId)) {
+        scopedSupplierIds = linkedCtx.linkedSuppliers
+          .filter((s) => s.storeId === targetStoreId)
+          .map((s) => s.id);
+      }
+    }
+
+    if (scopedSupplierIds.length === 0) {
+      return NextResponse.json({
+        success: true,
+        batches: [],
+        expiryAlerts: [],
+        summary: {
+          totalBatches: 0,
+          totalStockUnits: 0,
+          totalStockValue: 0,
+          topSuppliedMedicines: [],
+          expiredCount: 0,
+          expiring30Count: 0,
+          expiring90Count: 0,
+        },
+      });
+    }
+
     const where: any = {
-      supplierId: auth.session.supplierId,
+      supplierId: { in: scopedSupplierIds },
     };
+    if (mode === "expiry_alerts") {
+      const ninetyDaysAhead = new Date(Date.now() + 90 * 86_400_000);
+      where.quantity = { gt: 0 };
+      where.expiryDate = { lte: ninetyDaysAhead };
+    }
     if (search) {
       where.OR = [
         { batchNo: { contains: search, mode: "insensitive" } },
@@ -34,28 +78,50 @@ export async function GET(req: NextRequest) {
 
     const batches = await prisma.batch.findMany({
       where,
-      orderBy: [{ createdAt: "desc" }],
-      take: 100,
+      orderBy: mode === "expiry_alerts" ? [{ expiryDate: "asc" }] : [{ createdAt: "desc" }],
+      take: 150,
       include: {
         medicine: {
           select: { id: true, name: true, genericName: true, company: true, category: true, hsnCode: true },
         },
-        branch: { select: { id: true, code: true, name: true } },
+        branch: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            storeId: true,
+            store: { select: { id: true, storeName: true } },
+          },
+        },
+        supplier: {
+          select: { id: true, storeId: true, store: { select: { id: true, storeName: true } } },
+        },
       },
     });
 
-    // Aggregate top supplied medicines by remaining stock & PO quantities
     const medAgg = new Map<
       number,
       { medicineId: number; name: string; company: string; totalUnits: number; batchesCount: number; stockValue: number }
     >();
     let totalStockUnits = 0;
     let totalStockValue = 0;
+    const now = new Date();
+    const d30 = new Date(now.getTime() + 30 * 86_400_000);
+    const d90 = new Date(now.getTime() + 90 * 86_400_000);
+    let expiredCount = 0;
+    let expiring30Count = 0;
+    let expiring90Count = 0;
 
     for (const b of batches) {
       totalStockUnits += b.quantity;
       const val = Number(b.purchasePrice || 0) * b.quantity;
       totalStockValue += val;
+      if (b.quantity > 0) {
+        if (b.expiryDate <= now) expiredCount++;
+        else if (b.expiryDate <= d30) expiring30Count++;
+        else if (b.expiryDate <= d90) expiring90Count++;
+      }
+
       if (b.medicine) {
         const entry = medAgg.get(b.medicine.id) || {
           medicineId: b.medicine.id,
@@ -80,13 +146,18 @@ export async function GET(req: NextRequest) {
       success: true,
       batches: batches.map((b) => ({
         id: b.id,
+        supplierId: b.supplierId,
+        storeId: b.branch?.storeId || b.supplier?.storeId || null,
+        storeName: b.branch?.store?.storeName || b.supplier?.store?.storeName || "Main Pharmacy",
         batchNo: b.batchNo,
         expiryDate: b.expiryDate.toISOString(),
         quantity: b.quantity,
         purchasePrice: Number(b.purchasePrice),
         mrp: Number(b.mrp),
+        stockValue: Math.round(Number(b.purchasePrice) * b.quantity * 100) / 100,
+        daysToExpiry: Math.ceil((b.expiryDate.getTime() - now.getTime()) / 86_400_000),
         medicine: b.medicine,
-        branch: b.branch,
+        branch: b.branch ? { id: b.branch.id, code: b.branch.code, name: b.branch.name } : null,
         createdAt: b.createdAt.toISOString(),
       })),
       summary: {
@@ -94,6 +165,9 @@ export async function GET(req: NextRequest) {
         totalStockUnits,
         totalStockValue: Number(totalStockValue.toFixed(2)),
         topSuppliedMedicines,
+        expiredCount,
+        expiring30Count,
+        expiring90Count,
       },
     });
   } catch (error: any) {

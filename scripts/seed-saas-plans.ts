@@ -5,15 +5,17 @@
 
 import { prisma } from "../src/lib/prisma";
 import { ensureDefaultPlansSeeded } from "../src/lib/saasFeatures";
+import { ensureDefaultSupplierPlansSeeded } from "../src/lib/supplierFeatures";
 
 async function main() {
   console.log("================================================================================");
-  console.log("MODULE 3.4.2: SEEDING RECOMMENDED 4-TIER SAAS PLANS");
+  console.log("MODULE 3.4.2: SEEDING PHARMACY & SUPPLIER SAAS PLANS");
   console.log("================================================================================");
 
-  const result = await ensureDefaultPlansSeeded();
-  console.log(JSON.stringify(result, null, 2));
-  console.log("✔ SaaS Plans check/seeding complete.");
+  const storeResult = await ensureDefaultPlansSeeded();
+  const supplierResult = await ensureDefaultSupplierPlansSeeded();
+  console.log(JSON.stringify({ storePlans: storeResult, supplierPlans: supplierResult }, null, 2));
+  console.log("✔ Pharmacy & Supplier SaaS Plans check/seeding complete.");
 }
 
 main()

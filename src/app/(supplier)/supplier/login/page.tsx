@@ -45,6 +45,8 @@ export default function SupplierLoginPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [gstNo, setGstNo] = useState("");
+  const [city, setCity] = useState("");
+  const [stateName, setStateName] = useState("");
   const [password, setPassword] = useState("");
 
   useEffect(() => {
@@ -107,6 +109,8 @@ export default function SupplierLoginPage() {
           email: email.trim(),
           phone: phone.trim(),
           gstNo: gstNo.trim(),
+          city: city.trim(),
+          state: stateName.trim(),
           password,
         }),
       });
@@ -371,6 +375,29 @@ export default function SupplierLoginPage() {
                     className="w-full bg-slate-50/70 border border-slate-300 focus:bg-white focus:border-[#283566] focus:ring-4 focus:ring-[#283566]/10 rounded-xl pl-9 pr-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition"
                   />
                 </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-slate-700">City</label>
+                <input
+                  type="text"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="e.g. Kolkata"
+                  className="w-full bg-slate-50/70 border border-slate-300 focus:bg-white focus:border-[#283566] focus:ring-4 focus:ring-[#283566]/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-slate-700">State</label>
+                <input
+                  type="text"
+                  value={stateName}
+                  onChange={(e) => setStateName(e.target.value)}
+                  placeholder="e.g. West Bengal"
+                  className="w-full bg-slate-50/70 border border-slate-300 focus:bg-white focus:border-[#283566] focus:ring-4 focus:ring-[#283566]/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition"
+                />
               </div>
             </div>
 

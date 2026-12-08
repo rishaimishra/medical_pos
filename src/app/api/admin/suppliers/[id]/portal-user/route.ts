@@ -4,6 +4,8 @@ import { verifyAdminRequest, hashPassword } from "@/lib/auth";
 import { logAudit, getClientIp } from "@/lib/audit";
 import { sendAccountCredentialsEmail } from "@/lib/email";
 import { hasPermission } from "@/lib/rbac";
+import { ensureSupplierAccountForUser } from "@/lib/supplierAccount";
+import { ensureDefaultSupplierPlansSeeded } from "@/lib/supplierFeatures";
 import crypto from "crypto";
 
 /**
@@ -173,16 +175,21 @@ export async function POST(
       portalUser = await prisma.supplierUser.create({
         data: {
           supplierId,
+          supplierAccountId: supplier.supplierAccountId ?? undefined,
           name: supplier.contact || supplier.name,
           username,
           email,
           phone: supplier.phone,
           password: hashedPassword,
+          role: "owner",
           active: true,
           verified: true,
         },
       });
     }
+
+    await ensureDefaultSupplierPlansSeeded().catch(() => {});
+    await ensureSupplierAccountForUser(portalUser.id).catch(() => {});
 
     await logAudit({
       storeId: auth.session.storeId ?? null,

@@ -195,3 +195,58 @@ export async function logPlatformAudit(
   }
 }
 
+export interface SupplierAuditLogInput {
+  supplierAccountId?: number | null;
+  supplierUserId?: number | null;
+  storeId?: number | null;
+  action: string;
+  entity: string;
+  entityId?: number | null;
+  details?: string | Record<string, unknown> | null;
+  ipAddress?: string | null;
+}
+
+/**
+ * Writes an immutable Supplier Portal activity history row visible to both the Supplier Owner and CEO.
+ */
+export async function logSupplierAudit(
+  input: SupplierAuditLogInput,
+  tx?: TransactionClient
+): Promise<void> {
+  const client = tx || prisma;
+
+  let serializedDetails: string | null = null;
+  if (typeof input.details === "string") {
+    serializedDetails = input.details;
+  } else if (input.details && typeof input.details === "object") {
+    try {
+      serializedDetails = JSON.stringify(sanitizeAuditDetails(input.details));
+    } catch {
+      serializedDetails = String(input.details);
+    }
+  }
+
+  const data = {
+    supplierAccountId: input.supplierAccountId ?? null,
+    supplierUserId: input.supplierUserId ?? null,
+    storeId: input.storeId ?? null,
+    action: input.action.slice(0, 100),
+    entity: input.entity.slice(0, 100),
+    entityId: input.entityId ?? null,
+    details: serializedDetails,
+    ipAddress: (input.ipAddress || "127.0.0.1").slice(0, 45),
+  };
+
+  if (tx) {
+    await client.supplierAuditLog.create({ data });
+    return;
+  }
+
+  try {
+    await prisma.supplierAuditLog.create({ data });
+  } catch (err) {
+    console.error("[SupplierAudit Error] Failed to write supplier audit log:", err);
+  }
+}
+
+

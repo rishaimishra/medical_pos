@@ -20,13 +20,14 @@ export async function GET(req: NextRequest) {
       success: true,
       stores: [],
       branches: [],
+      suppliers: [],
       plans: [],
       invoices: [],
     });
   }
 
   try {
-    const [stores, branches, plans, invoices] = await Promise.all([
+    const [stores, branches, suppliers, plans, storeInvoices, supplierInvoices] = await Promise.all([
       prisma.settings.findMany({
         where: {
           AND: [
@@ -73,6 +74,26 @@ export async function GET(req: NextRequest) {
           store: { select: { storeName: true } },
         },
       }),
+      prisma.supplierAccount.findMany({
+        where: {
+          OR: [
+            { companyName: { contains: q, mode: "insensitive" } },
+            { gstNo: { contains: q, mode: "insensitive" } },
+            { email: { contains: q, mode: "insensitive" } },
+            { city: { contains: q, mode: "insensitive" } },
+            { inviteCode: { contains: q, mode: "insensitive" } },
+          ],
+        },
+        take: 6,
+        orderBy: { id: "desc" },
+        select: {
+          id: true,
+          companyName: true,
+          city: true,
+          inviteCode: true,
+          accountStatus: true,
+        },
+      }),
       prisma.subscriptionPlan.findMany({
         where: {
           OR: [
@@ -103,14 +124,47 @@ export async function GET(req: NextRequest) {
           store: { select: { storeName: true } },
         },
       }),
+      prisma.supplierSubscriptionPayment.findMany({
+        where: {
+          OR: [
+            { invoiceNo: { contains: q, mode: "insensitive" } },
+            { razorpayPaymentId: { contains: q, mode: "insensitive" } },
+            { razorpayOrderId: { contains: q, mode: "insensitive" } },
+          ],
+        },
+        take: 5,
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          invoiceNo: true,
+          supplierAccountId: true,
+          totalAmount: true,
+          status: true,
+          supplierAccount: { select: { companyName: true } },
+        },
+      }),
     ]);
+
+    const invoices = [
+      ...storeInvoices.map((i) => ({
+        ...i,
+        totalAmount: Number(i.totalAmount),
+        entityName: i.store?.storeName || `Store #${i.storeId}`,
+      })),
+      ...supplierInvoices.map((i) => ({
+        ...i,
+        totalAmount: Number(i.totalAmount),
+        entityName: i.supplierAccount?.companyName || `Distributor #${i.supplierAccountId}`,
+      })),
+    ].slice(0, 6);
 
     return NextResponse.json({
       success: true,
       stores,
       branches,
+      suppliers,
       plans: plans.map((p) => ({ ...p, priceInr: Number(p.priceInr) })),
-      invoices: invoices.map((i) => ({ ...i, totalAmount: Number(i.totalAmount) })),
+      invoices,
     });
   } catch (err: any) {
     console.error("[GET /api/super-admin/search Error]:", err);

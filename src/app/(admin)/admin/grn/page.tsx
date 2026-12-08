@@ -120,13 +120,15 @@ function GRNDeskContent() {
               orderedQty: it.quantity,
               previouslyReceived: it.receivedQty,
               remainingQty: remaining,
-              receivedQty: remaining, // Pre-fill with remaining
-              bonusQty: 0,
+              receivedQty: it.dispatchedQty > 0 ? Math.min(remaining, it.dispatchedQty) : remaining, // Pre-fill from supplier dispatch
+              bonusQty: it.bonusQty || 0,
               batchNo: it.batchNo || `B-${datePrefix}-${randomSuffix}`,
               expiryDate: it.expiryDate
                 ? new Date(it.expiryDate).toISOString().slice(0, 10)
                 : defaultExpStr,
-              mfgDate: new Date().toISOString().slice(0, 10),
+              mfgDate: it.mfgDate
+                ? new Date(it.mfgDate).toISOString().slice(0, 10)
+                : new Date().toISOString().slice(0, 10),
               purchasePrice: Number(it.price),
               tradeDiscount: 0,
               mrp: Number(it.mrp),

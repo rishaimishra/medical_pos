@@ -1,134 +1,146 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  CheckCircle2,
+  AlertTriangle,
+  ArrowUpRight,
+  BadgeCheck,
+  BarChart3,
+  Bell,
+  Building2,
   ClipboardList,
-  Clock,
+  CreditCard,
+  Eye,
   IndianRupee,
-  Layers,
   LayoutDashboard,
   Loader2,
-  Mail,
+  Lock,
+  LogOut,
   MessageSquare,
   Package,
-  Power,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
+  ShieldAlert,
+  Sparkles,
+  Store,
+  Tag,
   Truck,
-  X,
+  Users,
 } from "lucide-react";
+import { useSupplierSubscriptionStore } from "@/stores/useSupplierSubscriptionStore";
+import {
+  SupplierFeatureGate,
+  SupplierUpgradeRequiredModal,
+  promptSupplierUpgradeFromApiResponse,
+} from "@/components/saas/SupplierFeatureGate";
+import {
+  ConnectedPharmaciesTab,
+  SupplierKhataTab,
+} from "@/components/supplier/SupplierStoresAndKhataTabs";
+import {
+  SupplierCatalogTab,
+  SupplierLeadsTab,
+} from "@/components/supplier/SupplierCatalogAndLeadsTabs";
+import {
+  SupplierAnalyticsTab,
+  SupplierReturnsTab,
+  SupplierTeamTab,
+} from "@/components/supplier/SupplierReturnsAndTeamTabs";
+import { SupplierPoOrderModal } from "@/components/supplier/SupplierPoOrderModal";
 
-interface SupplierProfile {
+type NavKey =
+  | "Dashboard"
+  | "Connected Pharmacies"
+  | "Purchase Orders"
+  | "Dispatches"
+  | "Money & Khata"
+  | "Price List & Offers"
+  | "Supplied Batches"
+  | "Returns & Credits"
+  | "New Leads & Quotes"
+  | "Team & Roles"
+  | "Sales Reports"
+  | "Messages";
+
+interface SupplierSessionInfo {
   id: number;
-  supplierId: number;
+  supplierId: number | null;
+  supplierAccountId: number;
   name: string;
   companyName: string;
   username: string;
   email: string;
   phone: string | null;
-  ordersCount: number;
-  batchesCount: number;
+  role: string;
+  permissions: string[];
+  inviteCode?: string;
+  planCode?: string;
+  impersonatedByPlatformUserId?: number;
+  impersonatorName?: string;
 }
 
-interface PurchaseOrderItemRow {
-  id: number;
-  medicineId: number;
-  quantity: number;
-  price: string | number;
-  mrp: string | number;
-  receivedQty: number;
-  medicine: {
-    id: number;
-    name: string;
-    genericName: string | null;
-    company: string;
-    hsnCode: string | null;
-  };
-}
-
-interface PurchaseOrderRow {
-  id: number;
-  poNumber: string;
-  poDate: string;
-  status: string;
-  total: string | number;
-  notes: string | null;
-  invoiceNo: string | null;
-  shippedAt: string | null;
-  confirmedAt: string | null;
-  receivedAt: string | null;
-  createdAt: string;
-  branch?: { id: number; code: string; name: string; phone: string | null } | null;
-  items: PurchaseOrderItemRow[];
-}
-
-interface BatchRow {
-  id: number;
-  batchNo: string;
-  expiryDate: string;
-  quantity: number;
-  purchasePrice: number;
-  mrp: number;
-  medicine: { id: number; name: string; genericName: string | null; company: string } | null;
-  branch: { id: number; code: string; name: string } | null;
-}
-
-interface MessageRow {
-  id: number;
-  subject: string;
-  message: string;
-  direction: "in" | "out";
-  reply: string | null;
-  repliedAt: string | null;
-  status: "unread" | "read" | "replied";
-  createdAt: string;
-}
-
-function formatINR(val: number | string): string {
-  return `₹${Number(val || 0).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
-export default function SupplierDashboardPage() {
+export default function SupplierPortalDashboardPage() {
   const router = useRouter();
-  const [supplier, setSupplier] = useState<SupplierProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [activeNav, setActiveNav] = useState<
-    "Dashboard" | "Purchase Orders" | "Dispatches" | "Supplied Batches" | "Messages"
-  >("Dashboard");
+  const [supplier, setSupplier] = useState<SupplierSessionInfo | null>(null);
+  const [activeNav, setActiveNav] = useState<NavKey>("Dashboard");
+  const [selectedStoreFilter, setSelectedStoreFilter] = useState<string>("all");
+  const [connectedStores, setConnectedStores] = useState<any[]>([]);
 
-  const [orders, setOrders] = useState<PurchaseOrderRow[]>([]);
+  const { entitlements, hasFeature, openUpgradeModal, fetchBillingStatus } =
+    useSupplierSubscriptionStore();
+
+  // Notifications & CEO Broadcasts
+  const [bellOpen, setBellOpen] = useState(false);
+  const [notifData, setNotifData] = useState<any>(null);
+
+  // PO Queue & Dispatches
+  const [orders, setOrders] = useState<any[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [poStatusFilter, setPoStatusFilter] = useState("all");
+  const [poSearch, setPoSearch] = useState("");
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [totalActiveValue, setTotalActiveValue] = useState(0);
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [selectedPo, setSelectedPo] = useState<any | null>(null);
 
-  const [batches, setBatches] = useState<BatchRow[]>([]);
-  const [topSupplied, setTopSupplied] = useState<
-    Array<{ medicineId: number; name: string; company: string; totalUnits: number; stockValue: number }>
-  >([]);
-  const [batchesTotalUnits, setBatchesTotalUnits] = useState(0);
+  // Supplied Batches + Expiry Alerts
+  const [batchesMode, setBatchesMode] = useState<"all" | "expiry_alerts">("all");
+  const [batches, setBatches] = useState<any[]>([]);
+  const [batchesSummary, setBatchesSummary] = useState({
+    totalBatches: 0,
+    totalStockUnits: 0,
+    totalStockValue: 0,
+    expiredCount: 0,
+    expiring30Count: 0,
+    expiring90Count: 0,
+  });
+  const [topSupplied, setTopSupplied] = useState<any[]>([]);
+  const [batchSearch, setBatchSearch] = useState("");
+  const [batchesLoading, setBatchesLoading] = useState(false);
 
-  const [messages, setMessages] = useState<MessageRow[]>([]);
+  // Messages
+  const [messages, setMessages] = useState<any[]>([]);
   const [unreadFromAdmin, setUnreadFromAdmin] = useState(0);
+  const [msgTargetStoreId, setMsgTargetStoreId] = useState<string>("");
   const [msgSubject, setMsgSubject] = useState("");
   const [msgBody, setMsgBody] = useState("");
   const [sendingMsg, setSendingMsg] = useState(false);
+  const [msgNotice, setMsgNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  // PO Action Modal state (Price Quote + Dispatch Shipment)
-  const [selectedPo, setSelectedPo] = useState<PurchaseOrderRow | null>(null);
-  const [priceEdits, setPriceEdits] = useState<Record<number, { price: string; mrp: string }>>({});
-  const [dispatchInvoiceNo, setDispatchInvoiceNo] = useState("");
-  const [dispatchNotes, setDispatchNotes] = useState("");
-  const [actionBusy, setActionBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const hasPerm = useCallback(
+    (perm: string) => {
+      if (!supplier) return false;
+      if (supplier.role === "owner") return true;
+      return Array.isArray(supplier.permissions) && supplier.permissions.includes(perm);
+    },
+    [supplier]
+  );
 
+  // Check session & load subscription state
   useEffect(() => {
     fetch("/api/auth/supplier", { cache: "no-store" })
       .then((r) => r.json())
@@ -139,173 +151,159 @@ export default function SupplierDashboardPage() {
         }
         setSupplier(json.supplier);
         setAuthLoading(false);
+        fetchBillingStatus();
       })
       .catch(() => {
         router.replace("/supplier/login");
       });
-  }, [router]);
+  }, [fetchBillingStatus, router]);
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      const res = await fetch("/api/supplier/notifications", { cache: "no-store" });
+      const data = await res.json();
+      if (data.success) setNotifData(data);
+    } catch {
+      // ignore network blip
+    }
+  }, []);
 
   const loadOrders = useCallback(async () => {
     setOrdersLoading(true);
     try {
-      const p = new URLSearchParams();
-      if (statusFilter !== "all") p.set("status", statusFilter);
-      if (searchQuery.trim()) p.set("search", searchQuery.trim());
-      p.set("limit", "50");
-
-      const res = await fetch(`/api/supplier/orders?${p.toString()}`, { cache: "no-store" });
+      const params = new URLSearchParams();
+      if (activeNav === "Dispatches") {
+        params.set("status", poStatusFilter === "shipped" ? "shipped" : "confirmed");
+      } else if (poStatusFilter !== "all") {
+        params.set("status", poStatusFilter);
+      }
+      if (selectedStoreFilter !== "all") {
+        params.set("storeId", selectedStoreFilter);
+      }
+      if (poSearch.trim()) {
+        params.set("search", poSearch.trim());
+      }
+      const res = await fetch(`/api/supplier/orders?${params.toString()}`, { cache: "no-store" });
       const data = await res.json();
-      if (res.ok && data.success) {
+      if (data.success) {
         setOrders(data.orders || []);
+        if (Array.isArray(data.connectedStores)) {
+          setConnectedStores(data.connectedStores);
+          if (!msgTargetStoreId && data.connectedStores[0]?.storeId) {
+            setMsgTargetStoreId(String(data.connectedStores[0].storeId));
+          }
+        }
         setStatusCounts(data.summary?.statusCounts || {});
-        setTotalActiveValue(Number(data.summary?.totalActiveValue || 0));
+        setTotalActiveValue(data.summary?.totalActiveValue || 0);
       }
     } finally {
       setOrdersLoading(false);
     }
-  }, [statusFilter, searchQuery]);
+  }, [activeNav, msgTargetStoreId, poSearch, poStatusFilter, selectedStoreFilter]);
 
   const loadBatches = useCallback(async () => {
-    const res = await fetch("/api/supplier/batches", { cache: "no-store" });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      setBatches(data.batches || []);
-      setTopSupplied(data.summary?.topSuppliedMedicines || []);
-      setBatchesTotalUnits(Number(data.summary?.totalStockUnits || 0));
+    setBatchesLoading(true);
+    try {
+      const params = new URLSearchParams();
+      params.set("mode", batchesMode);
+      if (selectedStoreFilter !== "all") params.set("storeId", selectedStoreFilter);
+      if (batchSearch.trim()) params.set("search", batchSearch.trim());
+      const res = await fetch(`/api/supplier/batches?${params.toString()}`, { cache: "no-store" });
+      const data = await res.json();
+      if (promptSupplierUpgradeFromApiResponse(data)) {
+        setBatchesMode("all");
+        return;
+      }
+      if (data.success) {
+        setBatches(data.batches || []);
+        setBatchesSummary(
+          data.summary || {
+            totalBatches: 0,
+            totalStockUnits: 0,
+            totalStockValue: 0,
+            expiredCount: 0,
+            expiring30Count: 0,
+            expiring90Count: 0,
+          }
+        );
+        setTopSupplied(data.summary?.topSuppliedMedicines || []);
+      }
+    } finally {
+      setBatchesLoading(false);
     }
-  }, []);
+  }, [batchSearch, batchesMode, selectedStoreFilter]);
 
   const loadMessages = useCallback(async () => {
-    const res = await fetch("/api/supplier/messages", { cache: "no-store" });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      setMessages(data.messages || []);
-      setUnreadFromAdmin(Number(data.unreadFromAdminCount || 0));
+    try {
+      const params = new URLSearchParams();
+      if (selectedStoreFilter !== "all") params.set("storeId", selectedStoreFilter);
+      const res = await fetch(`/api/supplier/messages?${params.toString()}`, { cache: "no-store" });
+      const data = await res.json();
+      if (data.success) {
+        setMessages(data.messages || []);
+        setUnreadFromAdmin(data.unreadFromAdminCount || 0);
+      }
+    } catch {
+      // ignore
     }
-  }, []);
+  }, [selectedStoreFilter]);
 
-  const refreshAll = useCallback(() => {
+  useEffect(() => {
+    if (!supplier) return;
+    loadNotifications();
     loadOrders();
     loadBatches();
     loadMessages();
-  }, [loadOrders, loadBatches, loadMessages]);
+  }, [supplier, loadNotifications, loadOrders, loadBatches, loadMessages]);
 
   useEffect(() => {
-    if (!authLoading && supplier) {
-      refreshAll();
-    }
-  }, [authLoading, supplier, refreshAll]);
-
-  useEffect(() => {
-    if (activeNav === "Dispatches") {
-      setStatusFilter((prev) => (prev === "all" ? "confirmed" : prev));
-    } else if (activeNav === "Messages" && unreadFromAdmin > 0) {
+    if (activeNav === "Messages" && unreadFromAdmin > 0) {
       fetch("/api/supplier/messages", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ markAllRead: true }),
+        body: JSON.stringify({ action: "mark_all_read" }),
       })
-        .then(() => setUnreadFromAdmin(0))
+        .then(() => {
+          setUnreadFromAdmin(0);
+          loadNotifications();
+        })
         .catch(() => {});
     }
-  }, [activeNav, unreadFromAdmin]);
-
-  const openPoModal = (po: PurchaseOrderRow) => {
-    setSelectedPo(po);
-    const map: Record<number, { price: string; mrp: string }> = {};
-    for (const item of po.items) {
-      map[item.id] = {
-        price: String(Number(item.price || 0)),
-        mrp: String(Number(item.mrp || 0)),
-      };
-    }
-    setPriceEdits(map);
-    setDispatchInvoiceNo(po.invoiceNo || "");
-    setDispatchNotes("");
-    setFeedback(null);
-  };
-
-  const handleSubmitPrices = async () => {
-    if (!selectedPo) return;
-    setActionBusy(true);
-    setFeedback(null);
-    try {
-      const items = selectedPo.items.map((it) => ({
-        itemId: it.id,
-        price: parseFloat(priceEdits[it.id]?.price || String(it.price)),
-        mrp: parseFloat(priceEdits[it.id]?.mrp || String(it.mrp)),
-      }));
-      const res = await fetch(`/api/supplier/orders/${selectedPo.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setFeedback({ type: "ok", text: data.message || "Price quote updated!" });
-        setSelectedPo(data.purchaseOrder);
-        loadOrders();
-      } else {
-        setFeedback({ type: "err", text: data.message || "Failed to update quote" });
-      }
-    } catch {
-      setFeedback({ type: "err", text: "Network error updating quote" });
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
-  const handleDispatchOrder = async () => {
-    if (!selectedPo) return;
-    setActionBusy(true);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/supplier/orders/${selectedPo.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: "shipped",
-          invoiceNo: dispatchInvoiceNo.trim(),
-          notes: dispatchNotes.trim(),
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setFeedback({ type: "ok", text: data.message || "Shipment status updated to shipped!" });
-        setSelectedPo(data.purchaseOrder);
-        loadOrders();
-      } else {
-        setFeedback({ type: "err", text: data.message || "Failed to dispatch order" });
-      }
-    } catch {
-      setFeedback({ type: "err", text: "Network error updating shipment" });
-    } finally {
-      setActionBusy(false);
-    }
-  };
+  }, [activeNav, loadNotifications, unreadFromAdmin]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!msgSubject.trim() || !msgBody.trim()) return;
     setSendingMsg(true);
+    setMsgNotice(null);
     try {
       const res = await fetch("/api/supplier/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          storeId: msgTargetStoreId ? parseInt(msgTargetStoreId, 10) : undefined,
           subject: msgSubject.trim(),
           message: msgBody.trim(),
         }),
       });
       const data = await res.json();
+      if (promptSupplierUpgradeFromApiResponse(data)) return;
       if (res.ok && data.success) {
         setMsgSubject("");
         setMsgBody("");
+        setMsgNotice({ type: "ok", text: "Message delivered to the pharmacy inbox!" });
         loadMessages();
+      } else {
+        setMsgNotice({ type: "err", text: data.message || "Could not send message." });
       }
     } finally {
       setSendingMsg(false);
     }
+  };
+
+  const handleExitImpersonation = async () => {
+    await fetch("/api/super-admin/impersonate", { method: "DELETE" });
+    router.replace("/super-admin/suppliers");
   };
 
   const handleLogout = async () => {
@@ -317,7 +315,7 @@ export default function SupplierDashboardPage() {
     return (
       <div className="min-h-screen bg-[#EEF0F8] flex flex-col items-center justify-center gap-3 font-sans">
         <Loader2 className="w-8 h-8 animate-spin text-[#283566]" />
-        <p className="text-xs font-bold text-[#283566]">Verifying supplier portal access...</p>
+        <p className="text-xs font-bold text-[#283566]">Opening Distributor Portal...</p>
       </div>
     );
   }
@@ -329,17 +327,84 @@ export default function SupplierDashboardPage() {
     .slice(0, 2)
     .toUpperCase();
 
-  const navItems: Array<{
-    label: "Dashboard" | "Purchase Orders" | "Dispatches" | "Supplied Batches" | "Messages";
+  const allNavItems: Array<{
+    label: NavKey;
     icon: any;
     badge?: number;
+    featureKey?: any;
+    visible: boolean;
   }> = [
-    { label: "Dashboard", icon: LayoutDashboard },
-    { label: "Purchase Orders", icon: ClipboardList, badge: statusCounts.pending || 0 },
-    { label: "Dispatches", icon: Truck, badge: statusCounts.confirmed || 0 },
-    { label: "Supplied Batches", icon: Package },
-    { label: "Messages", icon: MessageSquare, badge: unreadFromAdmin },
+    { label: "Dashboard", icon: LayoutDashboard, visible: true },
+    {
+      label: "Connected Pharmacies",
+      icon: Store,
+      badge: notifData?.counts?.pendingStoreInvites || 0,
+      visible: hasPerm("view_orders"),
+    },
+    {
+      label: "Purchase Orders",
+      icon: ClipboardList,
+      badge: statusCounts.pending || 0,
+      visible: hasPerm("view_orders"),
+    },
+    {
+      label: "Dispatches",
+      icon: Truck,
+      badge: statusCounts.confirmed || 0,
+      visible: hasPerm("view_orders"),
+    },
+    {
+      label: "Money & Khata",
+      icon: IndianRupee,
+      featureKey: "supplierReceivablesLedger",
+      visible: hasPerm("view_ledger") || supplier.role === "owner",
+    },
+    {
+      label: "Price List & Offers",
+      icon: Tag,
+      featureKey: "supplierCatalogAndSchemes",
+      visible: hasPerm("manage_catalog") || supplier.role === "owner",
+    },
+    {
+      label: "Supplied Batches",
+      icon: Package,
+      badge: notifData?.counts?.nearExpiryCount || 0,
+      visible: hasPerm("view_orders"),
+    },
+    {
+      label: "Returns & Credits",
+      icon: RotateCcw,
+      badge: notifData?.counts?.pendingReturns || 0,
+      featureKey: "supplierReturnsAndCreditNotes",
+      visible: hasPerm("manage_returns") || supplier.role === "owner",
+    },
+    {
+      label: "New Leads & Quotes",
+      icon: BadgeCheck,
+      badge: notifData?.counts?.openPriceRequests || 0,
+      featureKey: "supplierDirectoryAndRfqs",
+      visible: hasPerm("quote_prices") || hasPerm("manage_catalog") || supplier.role === "owner",
+    },
+    {
+      label: "Team & Roles",
+      icon: Users,
+      featureKey: "supplierTeamRoles",
+      visible: hasPerm("manage_team") || supplier.role === "owner",
+    },
+    {
+      label: "Sales Reports",
+      icon: BarChart3,
+      featureKey: "supplierAnalyticsAndTallyExports",
+      visible: hasPerm("view_analytics") || supplier.role === "owner",
+    },
+    {
+      label: "Messages",
+      icon: MessageSquare,
+      badge: unreadFromAdmin,
+      visible: hasPerm("view_orders"),
+    },
   ];
+  const navItems = allNavItems.filter((n) => n.visible);
 
   const statusBadge = (st: string) => {
     const map: Record<string, string> = {
@@ -353,210 +418,396 @@ export default function SupplierDashboardPage() {
     return map[st] || "bg-slate-100 text-slate-700";
   };
 
-  const maxSuppliedUnits = Math.max(1, ...topSupplied.map((m) => m.totalUnits));
-
   return (
     <div className="min-h-screen bg-[#EEF0F8] text-slate-900 flex flex-col md:flex-row font-sans">
-      {/* Left Indigo-Navy Sidebar (#283566) */}
+      <SupplierUpgradeRequiredModal />
+
+      {/* Left Navigation Sidebar */}
       <aside className="w-full md:w-64 bg-[#283566] text-white flex flex-col shrink-0 md:h-screen md:sticky md:top-0 select-none z-30">
-        <div className="pt-6 pb-4 px-4 flex flex-col items-center text-center shrink-0">
-          <div className="w-16 h-16 rounded-full p-1 border-2 border-indigo-200/70 shadow-md flex items-center justify-center">
-            <div className="w-full h-full rounded-full bg-[#EEF0F8] text-[#283566] flex items-center justify-center text-lg font-extrabold">
+        <div className="pt-5 pb-4 px-4 flex flex-col items-center text-center shrink-0 border-b border-white/10">
+          <div className="w-14 h-14 rounded-full p-1 border-2 border-indigo-200/70 shadow-md flex items-center justify-center">
+            <div className="w-full h-full rounded-full bg-[#EEF0F8] text-[#283566] flex items-center justify-center text-base font-extrabold">
               {initials}
             </div>
           </div>
-          <h2 className="mt-2.5 text-sm font-extrabold text-white tracking-tight truncate max-w-[200px]">
-            {supplier.name}
-          </h2>
-          <p className="text-[11px] text-indigo-100/80 truncate max-w-[200px] mt-0.5">{supplier.email}</p>
-          <span className="mt-1 text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-white/15 text-indigo-200">
+          <h2 className="mt-2 text-sm font-extrabold text-white tracking-tight truncate max-w-[200px]">
             {supplier.companyName}
+          </h2>
+          <p className="text-[11px] text-indigo-100/80 truncate max-w-[200px]">
+            {supplier.name} • <span className="uppercase">{supplier.role}</span>
+          </p>
+          <span className="mt-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 text-amber-200 inline-flex items-center gap-1">
+            <Sparkles className="w-3 h-3" />
+            {entitlements?.planName || "Free Distributor"}
           </span>
         </div>
 
-        <nav className="flex-1 overflow-y-auto space-y-1 px-3 md:pl-4 md:pr-1 py-2">
+        <nav className="flex-1 overflow-y-auto space-y-1 px-3 py-3">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeNav === item.label;
+            const isLockedFeature = item.featureKey && entitlements && !hasFeature(item.featureKey);
             return (
               <button
                 key={item.label}
                 type="button"
-                onClick={() => setActiveNav(item.label)}
-                className={`w-full flex items-center justify-between gap-2 pl-4 pr-3 py-2.5 rounded-xl md:rounded-l-full md:rounded-r-none text-xs font-bold transition-all cursor-pointer ${
+                onClick={() => {
+                  setActiveNav(item.label);
+                  if (item.label === "Dispatches") setPoStatusFilter("confirmed");
+                  else if (item.label === "Purchase Orders") setPoStatusFilter("all");
+                }}
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   isActive
                     ? "bg-[#EEF0F8] text-[#283566] shadow-xs"
-                    : "text-white/85 hover:bg-white/10 hover:text-white"
+                    : "text-indigo-100/90 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <span className="flex items-center gap-3">
+                <span className="flex items-center gap-2.5 truncate">
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </span>
-                {item.badge !== undefined && item.badge > 0 && (
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                      isActive ? "bg-[#283566] text-white" : "bg-amber-400 text-slate-900"
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
+                <span className="flex items-center gap-1 shrink-0">
+                  {isLockedFeature && (
+                    <Lock
+                      className={`w-3 h-3 ${isActive ? "text-amber-600" : "text-amber-300"}`}
+                    />
+                  )}
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        isActive ? "bg-[#283566] text-white" : "bg-amber-400 text-slate-950"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </span>
               </button>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-white/10 shrink-0 bg-[#283566]">
+        <div className="p-3 border-t border-white/10 space-y-1.5 shrink-0">
+          <Link
+            href="/supplier/billing"
+            className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/30 text-amber-200 text-xs font-bold transition"
+          >
+            <span className="flex items-center gap-2">
+              <CreditCard className="w-4 h-4" />
+              <span>Plan &amp; Billing</span>
+            </span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-white/90 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-indigo-100 hover:bg-rose-500/20 hover:text-rose-200 cursor-pointer"
           >
-            <Power className="w-4 h-4 text-rose-300" />
-            <span>Logout</span>
+            <LogOut className="w-4 h-4" />
+            <span>Sign Out</span>
           </button>
         </div>
       </aside>
 
       {/* Main Content Workspace */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header */}
-        <header className="px-6 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3">
+      <main className="flex-1 min-w-0 flex flex-col">
+        {supplier.impersonatedByPlatformUserId && (
+          <div className="bg-amber-400 text-slate-950 px-5 py-2.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <Eye className="w-4 h-4" />
+              CEO Support View active as <strong>{supplier.companyName}</strong> (Operator:{" "}
+              {supplier.impersonatorName || "Platform CEO"})
+            </span>
+            <button
+              type="button"
+              onClick={handleExitImpersonation}
+              className="px-3 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
+            >
+              Exit Support View
+            </button>
+          </div>
+        )}
+
+        {notifData?.billingAlert && (
+          <div className="bg-rose-600 text-white px-5 py-2.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4" />
+              {notifData.billingAlert}
+            </span>
+            <Link
+              href="/supplier/billing"
+              className="px-3 py-1 rounded-lg bg-white text-rose-700 text-[11px] font-extrabold"
+            >
+              Fix Billing
+            </Link>
+          </div>
+        )}
+
+        {/* Top Bar with Multi-Store Switcher & Notification Bell */}
+        <header className="bg-white/90 backdrop-blur border-b border-indigo-200/70 px-5 py-3.5 sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-800 tracking-tight">
-              {activeNav === "Dashboard" ? `Welcome, ${supplier.companyName}` : activeNav}
-            </h1>
-            <p className="text-xs text-slate-500">
-              Supplier Portal • Track Orders, Delivery Challans & Message Pharmacy Store
+            <h1 className="text-base font-extrabold text-slate-900">{activeNav}</h1>
+            <p className="text-[11px] text-slate-500">
+              {connectedStores.length} Connected{" "}
+              {connectedStores.length === 1 ? "Pharmacy" : "Pharmacies"} • Invite Code:{" "}
+              <span className="font-mono font-bold text-[#283566]">
+                {supplier.inviteCode || "—"}
+              </span>
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {connectedStores.length > 0 && (
+              <select
+                value={selectedStoreFilter}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (
+                    connectedStores.length > 1 &&
+                    entitlements &&
+                    !hasFeature("supplierMultiStoreHub")
+                  ) {
+                    openUpgradeModal({ featureKey: "supplierMultiStoreHub" });
+                    return;
+                  }
+                  setSelectedStoreFilter(val);
+                }}
+                className="px-3 py-2 rounded-xl border border-indigo-200 bg-[#EEF0F8] text-xs font-bold text-[#283566]"
+              >
+                <option value="all">All Connected Pharmacies ({connectedStores.length})</option>
+                {connectedStores.map((cs) => (
+                  <option key={cs.supplierId} value={String(cs.storeId)}>
+                    {cs.storeName} {cs.city ? `(${cs.city})` : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search PO# or Challan..."
-                className="pl-8 pr-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-medium w-48 focus:outline-none focus:border-[#283566]"
-              />
+              <button
+                type="button"
+                onClick={() => setBellOpen((p) => !p)}
+                className="relative p-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
+                title="Alerts & Updates"
+              >
+                <Bell className="w-4 h-4" />
+                {(notifData?.counts?.totalAttention || 0) > 0 && (
+                  <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">
+                    {notifData.counts.totalAttention}
+                  </span>
+                )}
+              </button>
+
+              {bellOpen && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl p-4 z-50 space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <span className="text-xs font-extrabold text-slate-900">Alerts &amp; Platform Notices</span>
+                    <button
+                      type="button"
+                      onClick={() => setBellOpen(false)}
+                      className="text-[11px] font-bold text-[#283566] cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveNav("Purchase Orders");
+                        setPoStatusFilter("pending");
+                        setBellOpen(false);
+                      }}
+                      className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-left cursor-pointer"
+                    >
+                      <strong className="block text-amber-900">
+                        {notifData?.counts?.pendingQuotes || 0} New Orders
+                      </strong>
+                      <span className="text-amber-700">Need your prices</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveNav("Dispatches");
+                        setPoStatusFilter("confirmed");
+                        setBellOpen(false);
+                      }}
+                      className="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-left cursor-pointer"
+                    >
+                      <strong className="block text-blue-900">
+                        {notifData?.counts?.readyToShip || 0} Ready to Pack
+                      </strong>
+                      <span className="text-blue-700">Waiting dispatch</span>
+                    </button>
+                  </div>
+
+                  {(notifData?.announcements || []).length > 0 && (
+                    <div className="space-y-2 max-h-56 overflow-y-auto pt-1">
+                      <p className="text-[10px] font-bold uppercase text-slate-400">
+                        Messages from Medical POS Team
+                      </p>
+                      {notifData.announcements.map((a: any) => (
+                        <div
+                          key={a.id}
+                          className={`p-2.5 rounded-xl border text-xs ${
+                            a.severity === "urgent"
+                              ? "bg-rose-50 border-rose-200 text-rose-900"
+                              : a.severity === "warning"
+                              ? "bg-amber-50 border-amber-200 text-amber-900"
+                              : "bg-indigo-50 border-indigo-200 text-slate-800"
+                          }`}
+                        >
+                          <p className="font-extrabold">{a.title}</p>
+                          <p className="text-[11px] opacity-90 mt-0.5">{a.message}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <button
               type="button"
-              onClick={refreshAll}
-              className="p-2 rounded-full bg-white border border-slate-200 text-slate-700 hover:text-[#283566] cursor-pointer"
-              title="Refresh Data"
+              onClick={() => {
+                loadOrders();
+                loadBatches();
+                loadMessages();
+                loadNotifications();
+              }}
+              className="p-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
+              title="Refresh"
             >
-              <RefreshCw className={`w-4 h-4 ${ordersLoading ? "animate-spin" : ""}`} />
+              <RefreshCw className="w-4 h-4" />
             </button>
           </div>
         </header>
 
-        <main className="flex-1 px-6 pb-10 space-y-5">
-          {/* ========================================================== */}
-          {/* VIEW 1: OVERVIEW DASHBOARD (2.17.1)                        */}
-          {/* ========================================================== */}
+        <div className="p-5 sm:p-6 space-y-6 flex-1">
           {activeNav === "Dashboard" && (
-            <>
-              <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white rounded-2xl border border-indigo-200/80 p-4 shadow-xs flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-indigo-50 text-[#283566] flex items-center justify-center shrink-0">
-                    <ClipboardList className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-extrabold text-slate-900">{statusCounts.all ?? 0}</p>
-                    <span className="text-xs font-semibold text-slate-500">Total Purchase Orders</span>
-                  </div>
+            <div className="space-y-6">
+              {/* Top Stats */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white rounded-3xl border border-indigo-200/70 p-5 shadow-xs">
+                  <p className="text-[11px] font-bold uppercase text-slate-400">New Price Quotes Due</p>
+                  <p className="text-2xl font-black text-amber-600 mt-1">{statusCounts.pending || 0}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveNav("Purchase Orders");
+                      setPoStatusFilter("pending");
+                    }}
+                    className="text-xs font-bold text-[#283566] hover:underline mt-2 inline-block cursor-pointer"
+                  >
+                    Open Orders →
+                  </button>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-amber-200/80 p-4 shadow-xs flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
-                    <Clock className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-extrabold text-slate-900">
-                      {(statusCounts.pending ?? 0) + (statusCounts.confirmed ?? 0)}
-                    </p>
-                    <span className="text-xs font-semibold text-slate-500">
-                      Needs Price Quote or Shipping
-                    </span>
-                  </div>
+                <div className="bg-white rounded-3xl border border-indigo-200/70 p-5 shadow-xs">
+                  <p className="text-[11px] font-bold uppercase text-slate-400">Ready to Ship Now</p>
+                  <p className="text-2xl font-black text-blue-600 mt-1">{statusCounts.confirmed || 0}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveNav("Dispatches");
+                      setPoStatusFilter("confirmed");
+                    }}
+                    className="text-xs font-bold text-[#283566] hover:underline mt-2 inline-block cursor-pointer"
+                  >
+                    Pack &amp; Ship →
+                  </button>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-emerald-200/80 p-4 shadow-xs flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-extrabold text-slate-900">{statusCounts.shipped ?? 0}</p>
-                    <span className="text-xs font-semibold text-slate-500">On the Way (Shipped)</span>
-                  </div>
+                <div className="bg-white rounded-3xl border border-indigo-200/70 p-5 shadow-xs">
+                  <p className="text-[11px] font-bold uppercase text-slate-400">Active Business Value</p>
+                  <p className="text-2xl font-black text-emerald-700 mt-1">
+                    ₹{Number(totalActiveValue || 0).toLocaleString("en-IN")}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-2">
+                    Across {connectedStores.length} {connectedStores.length === 1 ? "pharmacy" : "pharmacies"}
+                  </p>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-[#E1E7F5] text-[#283566] flex items-center justify-center shrink-0">
-                    <IndianRupee className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <p className="text-xl font-extrabold text-slate-900">{formatINR(totalActiveValue)}</p>
-                    <span className="text-xs font-semibold text-slate-500">
-                      Active PO Value ({batchesTotalUnits} units stocked)
-                    </span>
-                  </div>
+                <div className="bg-white rounded-3xl border border-indigo-200/70 p-5 shadow-xs">
+                  <p className="text-[11px] font-bold uppercase text-slate-400">Supplied Stock at Shops</p>
+                  <p className="text-2xl font-black text-slate-900 mt-1">
+                    {batchesSummary.totalStockUnits.toLocaleString("en-IN")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav("Supplied Batches")}
+                    className="text-xs font-bold text-[#283566] hover:underline mt-2 inline-block cursor-pointer"
+                  >
+                    Check Expiry &amp; Batches →
+                  </button>
                 </div>
-              </section>
+              </div>
 
-              <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                {/* Recent POs Quick Action List */}
-                <div className="lg:col-span-7 bg-white rounded-2xl p-5 shadow-xs">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-sm font-extrabold text-slate-800">Recent Purchase Orders</h3>
+              {/* Recent Orders & Quick Plan Shortcuts */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div className="lg:col-span-8 bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
+                  <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <h3 className="text-sm font-extrabold text-slate-900">Latest Pharmacy Orders</h3>
                     <button
                       type="button"
                       onClick={() => setActiveNav("Purchase Orders")}
                       className="text-xs font-bold text-[#283566] hover:underline cursor-pointer"
                     >
-                      View All POs →
+                      View All
                     </button>
                   </div>
-
                   {orders.length === 0 ? (
-                    <p className="text-xs text-slate-400 py-8 text-center">No purchase orders issued yet.</p>
+                    <div className="py-12 text-center px-6 space-y-2">
+                      <Building2 className="w-8 h-8 text-slate-300 mx-auto" />
+                      <p className="text-sm font-bold text-slate-700">No orders yet</p>
+                      <p className="text-xs text-slate-500 max-w-md mx-auto">
+                        Connect with a pharmacy under{" "}
+                        <button
+                          type="button"
+                          onClick={() => setActiveNav("Connected Pharmacies")}
+                          className="font-bold text-[#283566] underline cursor-pointer"
+                        >
+                          Connected Pharmacies
+                        </button>{" "}
+                        so they can send Purchase Orders straight to your portal.
+                      </p>
+                    </div>
                   ) : (
-                    <div className="space-y-2.5">
+                    <div className="divide-y divide-slate-100">
                       {orders.slice(0, 6).map((po) => (
                         <div
                           key={po.id}
-                          className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-100 hover:bg-slate-50 transition"
+                          className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-indigo-50/20"
                         >
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-extrabold text-[#283566]">{po.poNumber}</span>
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${statusBadge(po.status)}`}>
+                              <span className="font-mono text-xs font-extrabold text-[#283566]">
+                                {po.poNumber}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${statusBadge(
+                                  po.status
+                                )}`}
+                              >
                                 {po.status.replace("_", " ")}
                               </span>
                             </div>
-                            <p className="text-[11px] text-slate-500 mt-0.5">
-                              {po.branch?.name || "Main Store"} • {po.items.length} item(s) •{" "}
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              {po.supplier?.store?.storeName || "Pharmacy"} • {po.items?.length || 0} medicines •{" "}
                               {new Date(po.poDate).toLocaleDateString("en-IN")}
                             </p>
                           </div>
-
                           <div className="flex items-center gap-3">
-                            <span className="text-xs font-extrabold text-slate-900">{formatINR(po.total)}</span>
+                            <span className="text-sm font-black text-slate-900">
+                              ₹{Number(po.total || 0).toLocaleString("en-IN")}
+                            </span>
                             <button
                               type="button"
-                              onClick={() => openPoModal(po)}
-                              className="px-3 py-1.5 rounded-lg bg-[#283566] text-white text-[11px] font-bold hover:bg-[#1d274d] cursor-pointer"
+                              onClick={() => setSelectedPo(po)}
+                              className="px-3 py-1.5 rounded-xl bg-[#283566] hover:bg-[#1e284f] text-white text-xs font-bold cursor-pointer"
                             >
-                              {po.status === "confirmed"
-                                ? "Dispatch"
-                                : po.status === "pending" || po.status === "price_updated"
-                                ? "Quote"
-                                : "View"}
+                              Open
                             </button>
                           </div>
                         </div>
@@ -565,437 +816,422 @@ export default function SupplierDashboardPage() {
                   )}
                 </div>
 
-                {/* Top Supplied Products (Live from Batches) */}
-                <div className="lg:col-span-5 bg-white rounded-2xl p-5 shadow-xs">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-sm font-extrabold text-slate-800">Top Supplied Medicines</h3>
-                    <button
-                      type="button"
-                      onClick={() => setActiveNav("Supplied Batches")}
-                      className="text-xs font-bold text-[#283566] hover:underline cursor-pointer"
-                    >
-                      All Batches →
-                    </button>
+                <div className="lg:col-span-4 space-y-4">
+                  <div className="bg-gradient-to-br from-[#283566] to-[#394b8c] text-white rounded-3xl p-5 space-y-3 shadow-md">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-extrabold uppercase text-amber-200">
+                      <Sparkles className="w-3 h-3" /> {entitlements?.planName || "Free Distributor"}
+                    </span>
+                    <h3 className="text-base font-extrabold">Grow Your Pharmacy Network</h3>
+                    <p className="text-xs text-indigo-100/90 leading-relaxed">
+                      Send Khata reminders, print packing slips, show 10+1 offers, handle returns, and track staff logins cleanly in one place.
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Link
+                        href="/supplier/billing"
+                        className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold"
+                      >
+                        Compare Plans (₹0 / ₹499 / ₹999)
+                      </Link>
+                    </div>
                   </div>
 
-                  {topSupplied.length === 0 ? (
-                    <p className="text-xs text-slate-400 py-8 text-center">No supplied batches recorded yet.</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {topSupplied.map((m) => (
-                        <div key={m.medicineId} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-bold text-slate-700 truncate">{m.name}</span>
-                            <span className="font-extrabold text-[#283566]">{m.totalUnits} u</span>
-                          </div>
-                          <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-[#283566]"
-                              style={{ width: `${Math.max(8, Math.round((m.totalUnits / maxSuppliedUnits) * 100))}%` }}
-                            />
-                          </div>
+                  <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-2.5">
+                    <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                      Fast-Moving Medicines You Supply
+                    </h4>
+                    {topSupplied.length === 0 ? (
+                      <p className="text-xs text-slate-400">No supplied batches yet.</p>
+                    ) : (
+                      topSupplied.slice(0, 5).map((m, idx) => (
+                        <div key={idx} className="flex justify-between text-xs">
+                          <span className="font-bold text-slate-700 truncate">{m.medicineName}</span>
+                          <span className="font-extrabold text-[#283566]">{m.totalUnits} left</span>
                         </div>
-                      ))}
-                    </div>
-                  )}
+                      ))
+                    )}
+                  </div>
                 </div>
-              </section>
-            </>
+              </div>
+            </div>
           )}
 
-          {/* ========================================================== */}
-          {/* VIEW 2 & 3: PURCHASE ORDERS & DISPATCH TRACKING (2.17.1)   */}
-          {/* ========================================================== */}
+          {activeNav === "Connected Pharmacies" && (
+            <ConnectedPharmaciesTab
+              canManageOwner={supplier.role === "owner"}
+              onStoresChanged={() => {
+                loadOrders();
+                loadNotifications();
+                fetchBillingStatus();
+              }}
+            />
+          )}
+
           {(activeNav === "Purchase Orders" || activeNav === "Dispatches") && (
-            <div className="space-y-4">
-              <div className="bg-white rounded-2xl p-3 border border-slate-200 flex flex-wrap items-center gap-1.5 text-xs">
-                {["all", "pending", "price_updated", "confirmed", "shipped", "received", "cancelled"].map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStatusFilter(st)}
-                    className={`px-3 py-1.5 rounded-lg font-bold capitalize transition cursor-pointer ${
-                      statusFilter === st
-                        ? "bg-[#283566] text-white"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                    }`}
-                  >
-                    {st.replace("_", " ")} ({statusCounts[st] ?? 0})
-                  </button>
-                ))}
+            <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
+              <div className="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {(activeNav === "Dispatches"
+                    ? ["confirmed", "shipped", "received"]
+                    : ["all", "pending", "price_updated", "confirmed", "shipped", "received"]
+                  ).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setPoStatusFilter(st)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
+                        poStatusFilter === st
+                          ? "bg-[#283566] text-white"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {st.replace("_", " ")} {statusCounts[st] ? `(${statusCounts[st]})` : ""}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={poSearch}
+                    onChange={(e) => setPoSearch(e.target.value)}
+                    placeholder="Search PO # or pharmacy..."
+                    className="pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+              {ordersLoading ? (
+                <div className="py-12 text-center">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#283566] mx-auto" />
+                </div>
+              ) : orders.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-500">
+                  No matching orders found.
+                </div>
+              ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase text-slate-500">
-                        <th className="py-3 px-4">PO Number</th>
-                        <th className="py-3 px-4">Branch</th>
-                        <th className="py-3 px-4">Date</th>
-                        <th className="py-3 px-4">Challan / Invoice</th>
-                        <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4 text-right">Amount</th>
-                        <th className="py-3 px-4 text-right">Action</th>
+                      <tr className="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                        <th className="py-3 px-4 font-bold">PO Number</th>
+                        <th className="py-3 px-4 font-bold">Pharmacy</th>
+                        <th className="py-3 px-4 font-bold">Date</th>
+                        <th className="py-3 px-4 font-bold">Status</th>
+                        <th className="py-3 px-4 font-bold">Bill / Challan</th>
+                        <th className="py-3 px-4 font-bold text-right">Amount</th>
+                        <th className="py-3 px-4 font-bold text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {orders.length === 0 ? (
-                        <tr>
-                          <td colSpan={7} className="py-10 text-center text-slate-400">
-                            No purchase orders match the selected filter.
+                      {orders.map((po) => (
+                        <tr key={po.id} className="hover:bg-indigo-50/20">
+                          <td className="py-3 px-4 font-mono font-extrabold text-[#283566]">
+                            {po.poNumber}
+                          </td>
+                          <td className="py-3 px-4">
+                            <p className="font-bold text-slate-900">
+                              {po.supplier?.store?.storeName || "Pharmacy"}
+                            </p>
+                            <p className="text-[11px] text-slate-500">{po.items?.length || 0} items</p>
+                          </td>
+                          <td className="py-3 px-4 text-slate-500">
+                            {new Date(po.poDate).toLocaleDateString("en-IN")}
+                          </td>
+                          <td className="py-3 px-4">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${statusBadge(
+                                po.status
+                              )}`}
+                            >
+                              {po.status.replace("_", " ")}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 font-mono text-slate-600">{po.invoiceNo || "—"}</td>
+                          <td className="py-3 px-4 text-right font-black text-slate-900">
+                            ₹{Number(po.total || 0).toLocaleString("en-IN")}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedPo(po)}
+                              className="px-3 py-1.5 rounded-xl bg-[#283566] hover:bg-[#1e284f] text-white text-xs font-bold cursor-pointer"
+                            >
+                              {po.status === "confirmed" ? "Pack & Ship" : "Open"}
+                            </button>
                           </td>
                         </tr>
-                      ) : (
-                        orders.map((po) => (
-                          <tr key={po.id} className="hover:bg-slate-50/70">
-                            <td className="py-3 px-4 font-extrabold text-[#283566]">{po.poNumber}</td>
-                            <td className="py-3 px-4 font-semibold text-slate-700">
-                              {po.branch ? `[${po.branch.code}] ${po.branch.name}` : "Main Store"}
-                            </td>
-                            <td className="py-3 px-4 text-slate-500">
-                              {new Date(po.poDate).toLocaleDateString("en-IN")}
-                            </td>
-                            <td className="py-3 px-4 font-mono text-slate-700">{po.invoiceNo || "-"}</td>
-                            <td className="py-3 px-4">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${statusBadge(po.status)}`}>
-                                {po.status.replace("_", " ")}
-                              </span>
-                            </td>
-                            <td className="py-3 px-4 text-right font-extrabold text-slate-900">
-                              {formatINR(po.total)}
-                            </td>
-                            <td className="py-3 px-4 text-right">
-                              <button
-                                type="button"
-                                onClick={() => openPoModal(po)}
-                                className="px-3 py-1.5 rounded-lg bg-[#283566] text-white text-[11px] font-bold hover:bg-[#1b2449] cursor-pointer"
-                              >
-                                {po.status === "confirmed"
-                                  ? "Mark Shipped"
-                                  : po.status === "shipped"
-                                  ? "Update Challan"
-                                  : po.status === "pending" || po.status === "price_updated"
-                                  ? "Edit Quote"
-                                  : "View"}
-                              </button>
-                            </td>
-                          </tr>
-                        ))
-                      )}
+                      ))}
                     </tbody>
                   </table>
                 </div>
-              </div>
+              )}
             </div>
           )}
 
-          {/* ========================================================== */}
-          {/* VIEW 4: SUPPLIED BATCHES                                   */}
-          {/* ========================================================== */}
+          {activeNav === "Money & Khata" && (
+            <SupplierKhataTab
+              selectedStoreFilter={selectedStoreFilter}
+              canSendReminders={hasPerm("send_reminders")}
+            />
+          )}
+
+          {activeNav === "Price List & Offers" && (
+            <SupplierCatalogTab canManageCatalog={hasPerm("manage_catalog")} />
+          )}
+
           {activeNav === "Supplied Batches" && (
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-                <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-[#283566]" /> Medicines You Supplied ({batches.length})
-                </h3>
+            <div className="space-y-4">
+              <div className="bg-white rounded-3xl border border-indigo-200/80 p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                    <Package className="w-5 h-5 text-[#283566]" />
+                    <span>Supplied Batches &amp; Near-Expiry Monitor</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    See stock you sent to pharmacies and get early warnings for medicines expiring in 1–3 months.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setBatchesMode("all")}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                      batchesMode === "all"
+                        ? "bg-[#283566] text-white"
+                        : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    All Batches ({batchesSummary.totalBatches})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!hasFeature("supplierNearExpiryAlerts")) {
+                        openUpgradeModal({ featureKey: "supplierNearExpiryAlerts" });
+                        return;
+                      }
+                      setBatchesMode("expiry_alerts");
+                    }}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                      batchesMode === "expiry_alerts"
+                        ? "bg-rose-600 text-white"
+                        : "bg-amber-50 border border-amber-200 text-amber-900"
+                    }`}
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>Expiring Soon Alerts</span>
+                    {!hasFeature("supplierNearExpiryAlerts") && <Lock className="w-3 h-3" />}
+                  </button>
+                  <input
+                    value={batchSearch}
+                    onChange={(e) => setBatchSearch(e.target.value)}
+                    placeholder="Search medicine or batch..."
+                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase text-slate-500">
-                      <th className="py-2.5 px-4">Medicine</th>
-                      <th className="py-2.5 px-4">Batch No</th>
-                      <th className="py-2.5 px-4">Branch</th>
-                      <th className="py-2.5 px-4">Expiry</th>
-                      <th className="py-2.5 px-4 text-right">Stock Qty</th>
-                      <th className="py-2.5 px-4 text-right">Supply Rate</th>
-                      <th className="py-2.5 px-4 text-right">MRP</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {batches.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} className="py-10 text-center text-slate-400">
-                          No batches supplied yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      batches.map((b) => (
-                        <tr key={b.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 px-4 font-bold text-slate-800">{b.medicine?.name || "-"}</td>
-                          <td className="py-2.5 px-4 font-mono text-slate-700">{b.batchNo}</td>
-                          <td className="py-2.5 px-4 text-slate-600">{b.branch?.name || "Main"}</td>
-                          <td className="py-2.5 px-4 text-slate-600">
-                            {new Date(b.expiryDate).toLocaleDateString("en-IN")}
-                          </td>
-                          <td className="py-2.5 px-4 text-right font-extrabold">{b.quantity}</td>
-                          <td className="py-2.5 px-4 text-right">{formatINR(b.purchasePrice)}</td>
-                          <td className="py-2.5 px-4 text-right font-bold">{formatINR(b.mrp)}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+
+              {batchesMode === "expiry_alerts" ? (
+                <SupplierFeatureGate feature="supplierNearExpiryAlerts" title="1–3 Month Early Expiry Alerts">
+                  <BatchesTable batches={batches} loading={batchesLoading} />
+                </SupplierFeatureGate>
+              ) : (
+                <BatchesTable batches={batches} loading={batchesLoading} />
+              )}
             </div>
           )}
 
-          {/* ========================================================== */}
-          {/* VIEW 5: TWO-WAY MESSAGING CHANNEL (2.17.2)                 */}
-          {/* ========================================================== */}
+          {activeNav === "Returns & Credits" && (
+            <SupplierReturnsTab
+              selectedStoreFilter={selectedStoreFilter}
+              canManageReturns={hasPerm("manage_returns")}
+            />
+          )}
+
+          {activeNav === "New Leads & Quotes" && (
+            <SupplierLeadsTab
+              canManageDirectory={hasPerm("manage_catalog")}
+              canQuoteRfqs={hasPerm("quote_prices")}
+            />
+          )}
+
+          {activeNav === "Team & Roles" && <SupplierTeamTab />}
+
+          {activeNav === "Sales Reports" && (
+            <SupplierAnalyticsTab selectedStoreFilter={selectedStoreFilter} />
+          )}
+
           {activeNav === "Messages" && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              {/* Compose Inquiry to Pharmacy */}
-              <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit">
-                <div className="flex items-center gap-2 mb-3">
-                  <Mail className="w-4 h-4 text-[#283566]" />
-                  <h3 className="text-sm font-extrabold text-slate-800">Message Pharmacy Store</h3>
-                </div>
-                <form onSubmit={handleSendMessage} className="space-y-3">
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700">Subject</label>
-                    <input
-                      type="text"
-                      required
-                      value={msgSubject}
-                      onChange={(e) => setMsgSubject(e.target.value)}
-                      placeholder="e.g. Stock available / Delivery timing"
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:border-[#283566]"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700">Message</label>
-                    <textarea
-                      rows={4}
-                      required
-                      value={msgBody}
-                      onChange={(e) => setMsgBody(e.target.value)}
-                      placeholder="Write directly to the pharmacy team..."
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:border-[#283566]"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={sendingMsg}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#283566] hover:bg-[#1c264a] text-white text-xs font-extrabold cursor-pointer disabled:opacity-60"
+              <form
+                onSubmit={handleSendMessage}
+                className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-5 space-y-3 h-fit"
+              >
+                <h3 className="text-sm font-extrabold text-slate-900">Message a Connected Pharmacy</h3>
+                {msgNotice && (
+                  <div
+                    className={`p-3 rounded-xl text-xs font-bold ${
+                      msgNotice.type === "ok"
+                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                        : "bg-rose-50 text-rose-700 border border-rose-200"
+                    }`}
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    {sendingMsg ? "Sending..." : "Send Message"}
-                  </button>
-                </form>
-              </div>
-
-              {/* Conversation History */}
-              <div className="lg:col-span-7 space-y-3">
-                {messages.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400">
-                    No messages exchanged with pharmacy yet.
+                    {msgNotice.text}
                   </div>
+                )}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Pharmacy</label>
+                  <select
+                    value={msgTargetStoreId}
+                    onChange={(e) => setMsgTargetStoreId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                  >
+                    {connectedStores.map((cs) => (
+                      <option key={cs.supplierId} value={String(cs.storeId)}>
+                        {cs.storeName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <input
+                  required
+                  value={msgSubject}
+                  onChange={(e) => setMsgSubject(e.target.value)}
+                  placeholder="Subject (e.g. Today's delivery / Stock check)"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+                <textarea
+                  required
+                  rows={4}
+                  value={msgBody}
+                  onChange={(e) => setMsgBody(e.target.value)}
+                  placeholder="Write your message..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={sendingMsg || connectedStores.length === 0}
+                  className="w-full py-2.5 rounded-xl bg-[#283566] hover:bg-[#1e284f] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {sendingMsg ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                  <span>Send Message</span>
+                </button>
+              </form>
+
+              <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
+                <div className="px-6 py-4 border-b border-slate-100">
+                  <h3 className="text-sm font-extrabold text-slate-900">Recent Inbox Messages</h3>
+                </div>
+                {messages.length === 0 ? (
+                  <div className="py-12 text-center text-xs text-slate-400">No messages yet.</div>
                 ) : (
-                  messages.map((m) => (
-                    <div key={m.id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                            m.direction === "out"
-                              ? "bg-teal-100 text-teal-800"
-                              : "bg-indigo-100 text-indigo-800"
-                          }`}
-                        >
-                          {m.direction === "out" ? "From Pharmacy Admin" : "Sent to Pharmacy"}
-                        </span>
-                        <span className="text-[11px] text-slate-400">
-                          {new Date(m.createdAt).toLocaleString("en-IN")}
-                        </span>
-                      </div>
-                      <h4 className="text-sm font-extrabold text-slate-900">{m.subject}</h4>
-                      <p className="text-xs text-slate-600 whitespace-pre-wrap">{m.message}</p>
-                      {m.reply && (
-                        <div className="mt-2 rounded-xl bg-emerald-50 border border-emerald-200 p-3">
-                          <p className="text-[11px] font-bold text-emerald-800 mb-0.5">Pharmacy Reply:</p>
-                          <p className="text-xs text-emerald-950 whitespace-pre-wrap">{m.reply}</p>
+                  <div className="divide-y divide-slate-100 max-h-[540px] overflow-y-auto">
+                    {messages.map((m) => (
+                      <div key={m.id} className="p-4 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-extrabold text-slate-900">{m.subject}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              m.direction === "out"
+                                ? "bg-indigo-100 text-[#283566]"
+                                : "bg-emerald-100 text-emerald-700"
+                            }`}
+                          >
+                            {m.direction === "out"
+                              ? `From ${m.store?.storeName || "Pharmacy"}`
+                              : `To ${m.store?.storeName || "Pharmacy"}`}
+                          </span>
                         </div>
-                      )}
-                    </div>
-                  ))
+                        <p className="text-slate-600 whitespace-pre-line">{m.message}</p>
+                        {m.reply && (
+                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 mt-1">
+                            <strong>Reply:</strong> {m.reply}
+                          </div>
+                        )}
+                        <p className="text-[10px] text-slate-400">
+                          {new Date(m.createdAt).toLocaleString("en-IN")}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             </div>
           )}
-        </main>
-      </div>
+        </div>
+      </main>
 
-      {/* PO Detail / Price Quote / Dispatch Modal (2.17.1) */}
-      {selectedPo && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-extrabold text-slate-900">
-                  Purchase Order {selectedPo.poNumber}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Status: <strong className="uppercase">{selectedPo.status.replace("_", " ")}</strong> • Total:{" "}
-                  <strong>{formatINR(selectedPo.total)}</strong>
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedPo(null)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <SupplierPoOrderModal
+        po={selectedPo}
+        companyName={supplier.companyName}
+        canQuote={hasPerm("quote_prices")}
+        canDispatch={hasPerm("dispatch_orders")}
+        onClose={() => setSelectedPo(null)}
+        onUpdated={(updatedPo) => {
+          setSelectedPo(updatedPo);
+          loadOrders();
+          loadNotifications();
+        }}
+      />
+    </div>
+  );
+}
 
-            <div className="p-6 overflow-y-auto space-y-5">
-              {feedback && (
-                <div
-                  className={`p-3 rounded-xl text-xs font-bold border ${
-                    feedback.type === "ok"
-                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                      : "bg-rose-50 border-rose-200 text-rose-700"
-                  }`}
-                >
-                  {feedback.text}
-                </div>
-              )}
-
-              {/* Line Items Table (Editable only in pending/price_updated) */}
-              <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase text-slate-500">
-                      <th className="py-2 px-3">Medicine</th>
-                      <th className="py-2 px-3 text-right">Qty</th>
-                      <th className="py-2 px-3 text-right">Unit Rate (₹)</th>
-                      <th className="py-2 px-3 text-right">MRP (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {selectedPo.items.map((item) => {
-                      const canEditQuote =
-                        selectedPo.status === "pending" || selectedPo.status === "price_updated";
-                      return (
-                        <tr key={item.id}>
-                          <td className="py-2 px-3 font-bold text-slate-800">
-                            {item.medicine?.name || `Medicine #${item.medicineId}`}
-                          </td>
-                          <td className="py-2 px-3 text-right font-semibold">{item.quantity}</td>
-                          <td className="py-2 px-3 text-right">
-                            {canEditQuote ? (
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                value={priceEdits[item.id]?.price ?? ""}
-                                onChange={(e) =>
-                                  setPriceEdits((prev) => ({
-                                    ...prev,
-                                    [item.id]: { ...prev[item.id], price: e.target.value },
-                                  }))
-                                }
-                                className="w-24 text-right border border-slate-300 rounded-md px-2 py-1 text-xs"
-                              />
-                            ) : (
-                              formatINR(item.price)
-                            )}
-                          </td>
-                          <td className="py-2 px-3 text-right">
-                            {canEditQuote ? (
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                value={priceEdits[item.id]?.mrp ?? ""}
-                                onChange={(e) =>
-                                  setPriceEdits((prev) => ({
-                                    ...prev,
-                                    [item.id]: { ...prev[item.id], mrp: e.target.value },
-                                  }))
-                                }
-                                className="w-24 text-right border border-slate-300 rounded-md px-2 py-1 text-xs"
-                              />
-                            ) : (
-                              formatINR(item.mrp)
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {(selectedPo.status === "pending" || selectedPo.status === "price_updated") && (
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    disabled={actionBusy}
-                    onClick={handleSubmitPrices}
-                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-60"
-                  >
-                    {actionBusy ? "Saving..." : "Submit Price Quote"}
-                  </button>
-                </div>
-              )}
-
-              {/* Dispatch Shipment Form (Allowed on confirmed or shipped) */}
-              {(selectedPo.status === "confirmed" || selectedPo.status === "shipped") && (
-                <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#283566]">
-                    <Truck className="w-4 h-4" />
-                    <span>
-                      {selectedPo.status === "confirmed"
-                        ? "Mark Order as Shipped & Attach Challan"
-                        : "Update Shipment Challan / Dispatch Notes"}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                        Challan / Invoice Number
-                      </label>
-                      <input
-                        type="text"
-                        value={dispatchInvoiceNo}
-                        onChange={(e) => setDispatchInvoiceNo(e.target.value)}
-                        placeholder="e.g. CHL-2026-0891"
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                        Dispatch / Courier Notes
-                      </label>
-                      <input
-                        type="text"
-                        value={dispatchNotes}
-                        onChange={(e) => setDispatchNotes(e.target.value)}
-                        placeholder="e.g. Dispatched via BlueDart AWB..."
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={handleDispatchOrder}
-                      className="px-4 py-2 rounded-xl bg-[#283566] hover:bg-[#1a2347] text-white text-xs font-extrabold cursor-pointer disabled:opacity-60"
-                    >
-                      {actionBusy
-                        ? "Updating..."
-                        : selectedPo.status === "confirmed"
-                        ? "Confirm Shipment (Mark Shipped)"
-                        : "Save Challan Details"}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+function BatchesTable({ batches, loading }: { batches: any[]; loading: boolean }) {
+  return (
+    <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
+      {loading ? (
+        <div className="py-12 text-center">
+          <Loader2 className="w-6 h-6 animate-spin text-[#283566] mx-auto" />
+        </div>
+      ) : batches.length === 0 ? (
+        <div className="py-12 text-center text-xs text-slate-500">No supplied batches found.</div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                <th className="py-3 px-4 font-bold">Medicine</th>
+                <th className="py-3 px-4 font-bold">Batch No</th>
+                <th className="py-3 px-4 font-bold">Pharmacy</th>
+                <th className="py-3 px-4 font-bold">Expiry</th>
+                <th className="py-3 px-4 font-bold text-right">Stock Left</th>
+                <th className="py-3 px-4 font-bold text-right">MRP</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {batches.map((b) => {
+                const daysLeft = b.daysToExpiry ?? 999;
+                return (
+                  <tr key={b.id} className="hover:bg-indigo-50/20">
+                    <td className="py-3 px-4">
+                      <p className="font-bold text-slate-900">{b.medicine?.name || "Medicine"}</p>
+                      <p className="text-[11px] text-slate-500">{b.medicine?.company || ""}</p>
+                    </td>
+                    <td className="py-3 px-4 font-mono font-bold text-[#283566]">{b.batchNo}</td>
+                    <td className="py-3 px-4 text-slate-600">{b.storeName || b.branch?.name || "Pharmacy"}</td>
+                    <td className="py-3 px-4">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          daysLeft <= 0
+                            ? "bg-rose-100 text-rose-800"
+                            : daysLeft <= 30
+                            ? "bg-amber-100 text-amber-800"
+                            : daysLeft <= 90
+                            ? "bg-yellow-100 text-yellow-800"
+                            : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {new Date(b.expiryDate).toLocaleDateString("en-IN")}
+                        {daysLeft <= 90 ? ` (${daysLeft <= 0 ? "Expired" : `${daysLeft}d left`})` : ""}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right font-extrabold">{b.quantity}</td>
+                    <td className="py-3 px-4 text-right">₹{Number(b.mrp).toFixed(2)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

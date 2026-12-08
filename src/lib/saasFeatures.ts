@@ -564,6 +564,7 @@ export async function ensureDefaultPlansSeeded(): Promise<{ createdCodes: string
     if (!existing) {
       await prisma.subscriptionPlan.create({
         data: {
+          planScope: "store",
           code: def.code,
           name: def.name,
           tagline: def.tagline,

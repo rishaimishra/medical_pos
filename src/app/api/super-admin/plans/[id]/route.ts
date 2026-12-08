@@ -3,9 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { verifySuperAdminRequest } from "@/lib/auth";
 import { verifySameOrigin } from "@/lib/platformConfig";
 import { getClientIp, logPlatformAudit } from "@/lib/audit";
-import { invalidateStoreEntitlements } from "@/lib/entitlements";
+import {
+  invalidateStoreEntitlements,
+  invalidateSupplierEntitlements,
+} from "@/lib/entitlements";
 import { isRazorpayConfiguredAsync, syncPlanToRazorpay } from "@/lib/razorpay";
 import { parseFeaturesJson } from "@/lib/saasFeatures";
+import { parseSupplierFeaturesJson } from "@/lib/supplierFeatures";
 
 const ALLOWED_CYCLES = new Set(["monthly", "quarterly", "yearly", "lifetime"]);
 
@@ -64,10 +68,27 @@ export async function PATCH(
     if (body.maxRxStorageMb !== undefined) updateData.maxRxStorageMb = parseLimit(body.maxRxStorageMb, existing.maxRxStorageMb);
     if (body.maxCustomers !== undefined) updateData.maxCustomers = parseLimit(body.maxCustomers, existing.maxCustomers);
     if (body.maxDiscountSchemes !== undefined) updateData.maxDiscountSchemes = parseLimit(body.maxDiscountSchemes, existing.maxDiscountSchemes);
+    if (body.maxConnectedStores !== undefined) updateData.maxConnectedStores = parseLimit(body.maxConnectedStores, existing.maxConnectedStores);
+    if (body.maxSupplierStaff !== undefined) updateData.maxSupplierStaff = parseLimit(body.maxSupplierStaff, existing.maxSupplierStaff);
+    if (body.maxCatalogSkus !== undefined) updateData.maxCatalogSkus = parseLimit(body.maxCatalogSkus, existing.maxCatalogSkus);
+    if (body.maxMonthlyOrders !== undefined) updateData.maxMonthlyOrders = parseLimit(body.maxMonthlyOrders, existing.maxMonthlyOrders);
+    if (body.maxActiveSchemes !== undefined) updateData.maxActiveSchemes = parseLimit(body.maxActiveSchemes, existing.maxActiveSchemes);
 
     if (body.features && typeof body.features === "object") {
-      const currFeat = parseFeaturesJson(existing.featuresJson);
-      updateData.featuresJson = JSON.stringify({ ...currFeat, ...body.features, posBilling: true });
+      if (existing.planScope === "supplier") {
+        const currFeat = parseSupplierFeaturesJson(existing.featuresJson);
+        updateData.featuresJson = JSON.stringify({
+          ...currFeat,
+          ...body.features,
+          supplierPoFulfillment: true,
+          supplierDispatchTracking: true,
+          supplierStoreChat: true,
+          supplierSuppliedBatchesBasic: true,
+        });
+      } else {
+        const currFeat = parseFeaturesJson(existing.featuresJson);
+        updateData.featuresJson = JSON.stringify({ ...currFeat, ...body.features, posBilling: true });
+      }
     }
 
     let billingChanged = false;
@@ -123,7 +144,11 @@ export async function PATCH(
       if (refreshed) updated = refreshed;
     }
 
-    invalidateStoreEntitlements();
+    if (updated.planScope === "supplier") {
+      invalidateSupplierEntitlements();
+    } else {
+      invalidateStoreEntitlements();
+    }
 
     await logPlatformAudit({
       platformUserId: auth.session.platformUserId,
@@ -146,7 +171,10 @@ export async function PATCH(
         ...updated,
         priceInr: Number(updated.priceInr),
         setupFeeInr: Number(updated.setupFeeInr),
-        features: parseFeaturesJson(updated.featuresJson),
+        features:
+          updated.planScope === "supplier"
+            ? parseSupplierFeaturesJson(updated.featuresJson)
+            : parseFeaturesJson(updated.featuresJson),
       },
     });
   } catch (err: any) {
@@ -188,14 +216,26 @@ export async function DELETE(
   try {
     const existing = await prisma.subscriptionPlan.findUnique({
       where: { id },
-      include: { _count: { select: { subscriptions: true, payments: true } } },
+      include: {
+        _count: {
+          select: {
+            subscriptions: true,
+            payments: true,
+            supplierSubscriptions: true,
+            supplierPayments: true,
+          },
+        },
+      },
     });
     if (!existing) {
       return NextResponse.json({ success: false, message: "Plan not found" }, { status: 404 });
     }
 
+    const totalSubs = existing._count.subscriptions + existing._count.supplierSubscriptions;
+    const totalPays = existing._count.payments + existing._count.supplierPayments;
+
     // Safe Archival Rule (3.4.3): Plans with existing subscriptions or payments cannot be hard-deleted
-    if (existing._count.subscriptions > 0 || existing._count.payments > 0) {
+    if (totalSubs > 0 || totalPays > 0) {
       const archived = await prisma.subscriptionPlan.update({
         where: { id },
         data: { isActive: false, isPublic: false },
@@ -207,7 +247,7 @@ export async function DELETE(
         entityId: id,
         details: {
           code: existing.code,
-          subscriptionsCount: existing._count.subscriptions,
+          subscriptionsCount: totalSubs,
         },
         ipAddress: ip,
       });
@@ -215,7 +255,7 @@ export async function DELETE(
         success: true,
         archived: true,
         plan: archived,
-        message: `Plan '${existing.code}' has ${existing._count.subscriptions} subscription(s) and was safely archived instead of deleted.`,
+        message: `Plan '${existing.code}' has ${totalSubs} subscription(s) and was safely archived instead of deleted.`,
       });
     }
 

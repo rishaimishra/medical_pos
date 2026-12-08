@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma, runInTransaction } from "@/lib/db-transaction";
 import { verifySuperAdminRequest } from "@/lib/auth";
 import { getClientIp, logPlatformAudit } from "@/lib/audit";
-import { invalidateStoreEntitlements } from "@/lib/entitlements";
+import { invalidateStoreEntitlements, invalidateSupplierEntitlements } from "@/lib/entitlements";
 import { computeSubscriptionPeriodEnd } from "@/lib/razorpay";
 import { normalizeMonthlyMrr } from "@/lib/saasFeatures";
 import { verifySameOrigin } from "@/lib/platformConfig";
 
 /**
- * MODULE 3.5: Global Store Subscriptions Control Panel API (`/api/super-admin/subscriptions`)
+ * MODULE 3.5: Global Subscriptions Control Panel API (`/api/super-admin/subscriptions`)
+ * Supports both Pharmacy Store Plans (`scope=store`) and Distributor Plans (`scope=supplier`).
  */
 export async function GET(req: NextRequest) {
   const auth = await verifySuperAdminRequest(req);
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
+  const scope = (searchParams.get("scope") || "store").toLowerCase() === "supplier" ? "supplier" : "store";
   const statusFilter = (searchParams.get("status") || "all").toLowerCase();
   const modeFilter = (searchParams.get("billingMode") || "all").toLowerCase();
   const planFilter = (searchParams.get("planCode") || "all").toUpperCase();
@@ -24,6 +26,144 @@ export async function GET(req: NextRequest) {
 
   try {
     const now = new Date();
+
+    if (scope === "supplier") {
+      const [supSubs, plans, supplierAccounts] = await Promise.all([
+        prisma.supplierSubscription.findMany({
+          orderBy: [{ id: "desc" }],
+          include: {
+            supplierAccount: {
+              select: {
+                id: true,
+                companyName: true,
+                accountStatus: true,
+                email: true,
+                phone: true,
+                city: true,
+                state: true,
+              },
+            },
+            plan: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                billingCycle: true,
+                intervalCount: true,
+                priceInr: true,
+              },
+            },
+            grantedBy: { select: { id: true, name: true } },
+          },
+        }),
+        prisma.subscriptionPlan.findMany({
+          where: { planScope: "supplier", isActive: true },
+          orderBy: [{ sortOrder: "asc" }, { priceInr: "asc" }],
+          select: { id: true, code: true, name: true, priceInr: true, billingCycle: true },
+        }),
+        prisma.supplierAccount.findMany({
+          orderBy: { id: "asc" },
+          select: { id: true, companyName: true, accountStatus: true },
+        }),
+      ]);
+
+      let activePaid = 0;
+      let trialing = 0;
+      let gracePeriod = 0;
+      let cancelledOrExpired = 0;
+      let totalMrr = 0;
+      const seenForMrr = new Set<number>();
+
+      for (const s of supSubs) {
+        const st = (s.status || "").toLowerCase();
+        const price = Number(s.plan.priceInr);
+        const isNotExpired = !s.currentPeriodEnd || s.currentPeriodEnd >= now;
+        if (st === "active" && price > 0 && isNotExpired) {
+          activePaid++;
+          if (!seenForMrr.has(s.supplierAccountId)) {
+            seenForMrr.add(s.supplierAccountId);
+            totalMrr += normalizeMonthlyMrr(price, s.plan.billingCycle, s.plan.intervalCount);
+          }
+        } else if (st === "trialing" && isNotExpired) {
+          trialing++;
+        } else if (st === "grace_period" || st === "past_due") {
+          gracePeriod++;
+        } else {
+          cancelledOrExpired++;
+        }
+      }
+
+      const filtered = supSubs
+        .filter((s) => {
+          if (statusFilter !== "all" && s.status.toLowerCase() !== statusFilter) return false;
+          if (modeFilter !== "all" && s.billingMode.toLowerCase() !== modeFilter) return false;
+          if (planFilter !== "ALL" && s.plan.code.toUpperCase() !== planFilter) return false;
+          if (search) {
+            const hay = [
+              s.supplierAccount?.companyName,
+              s.supplierAccount?.email,
+              s.plan?.name,
+              s.plan?.code,
+              s.razorpaySubscriptionId,
+            ]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase();
+            if (!hay.includes(search)) return false;
+          }
+          return true;
+        })
+        .map((s) => ({
+          id: s.id,
+          scope: "supplier",
+          supplierAccountId: s.supplierAccountId,
+          storeId: s.supplierAccountId,
+          storeName: s.supplierAccount?.companyName || `Distributor #${s.supplierAccountId}`,
+          storeStatus: s.supplierAccount?.accountStatus || "active",
+          ownerEmail: s.supplierAccount?.email || null,
+          city: s.supplierAccount?.city || null,
+          state: s.supplierAccount?.state || null,
+          planId: s.planId,
+          planCode: s.plan.code,
+          planName: s.plan.name,
+          billingCycle: s.plan.billingCycle,
+          priceInr: Number(s.plan.priceInr),
+          status: s.status,
+          billingMode: s.billingMode,
+          razorpaySubscriptionId: s.razorpaySubscriptionId,
+          razorpayCustomerId: s.razorpayCustomerId,
+          currentPeriodStart: s.currentPeriodStart,
+          currentPeriodEnd: s.currentPeriodEnd,
+          trialEndsAt: s.trialEndsAt,
+          graceEndsAt: s.graceEndsAt,
+          cancelAtPeriodEnd: s.cancelAtPeriodEnd,
+          autoRenew: s.autoRenew,
+          grantedByName: s.grantedBy?.name || null,
+          notes: s.notes,
+          createdAt: s.createdAt,
+        }));
+
+      return NextResponse.json({
+        success: true,
+        scope: "supplier",
+        subscriptions: filtered,
+        plans: plans.map((p) => ({ ...p, priceInr: Number(p.priceInr) })),
+        stores: supplierAccounts.map((sa) => ({
+          id: sa.id,
+          storeName: sa.companyName,
+          storeStatus: sa.accountStatus,
+        })),
+        summary: {
+          total: supSubs.length,
+          activePaid,
+          trialing,
+          gracePeriod,
+          cancelledOrExpired,
+          mrr: Math.round(totalMrr * 100) / 100,
+        },
+      });
+    }
+
     const [subscriptions, plans, stores] = await Promise.all([
       prisma.storeSubscription.findMany({
         orderBy: [{ id: "desc" }],
@@ -55,7 +195,7 @@ export async function GET(req: NextRequest) {
         },
       }),
       prisma.subscriptionPlan.findMany({
-        where: { isActive: true },
+        where: { planScope: "store", isActive: true },
         orderBy: [{ sortOrder: "asc" }, { priceInr: "asc" }],
         select: { id: true, code: true, name: true, priceInr: true, billingCycle: true },
       }),
@@ -117,6 +257,7 @@ export async function GET(req: NextRequest) {
       })
       .map((s) => ({
         id: s.id,
+        scope: "store",
         storeId: s.storeId,
         storeName: s.store?.storeName || `Store #${s.storeId}`,
         storeStatus: s.store?.storeStatus || "active",
@@ -145,6 +286,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      scope: "store",
       subscriptions: filtered,
       plans: plans.map((p) => ({ ...p, priceInr: Number(p.priceInr) })),
       stores,
@@ -177,9 +319,149 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json();
+    const scope = String(body.scope || "store").toLowerCase() === "supplier" ? "supplier" : "store";
     const action = String(body.action || "").toLowerCase();
     const ip = getClientIp(req);
     const now = new Date();
+
+    if (scope === "supplier") {
+      if (action === "grant_plan") {
+        const supplierAccountId = parseInt(String(body.supplierAccountId || body.storeId || ""), 10);
+        const planId = parseInt(String(body.planId || ""), 10);
+        const periodDays = body.periodDays ? Math.max(1, parseInt(String(body.periodDays), 10)) : null;
+        const notes = body.notes ? String(body.notes).trim() : null;
+
+        if (!supplierAccountId || isNaN(supplierAccountId) || !planId || isNaN(planId)) {
+          return NextResponse.json(
+            { success: false, message: "Distributor and plan are required." },
+            { status: 400 }
+          );
+        }
+
+        const [account, plan] = await Promise.all([
+          prisma.supplierAccount.findUnique({ where: { id: supplierAccountId } }),
+          prisma.subscriptionPlan.findUnique({ where: { id: planId } }),
+        ]);
+        if (!account || !plan || plan.planScope !== "supplier") {
+          return NextResponse.json({ success: false, message: "Distributor or Plan not found." }, { status: 404 });
+        }
+
+        const end = periodDays
+          ? new Date(now.getTime() + periodDays * 86_400_000)
+          : computeSubscriptionPeriodEnd(now, plan.billingCycle, plan.intervalCount);
+
+        const createdSub = await runInTransaction(async (tx) => {
+          await tx.supplierSubscription.updateMany({
+            where: {
+              supplierAccountId,
+              status: { in: ["active", "trialing", "grace_period", "past_due"] },
+            },
+            data: { status: "expired", autoRenew: false },
+          });
+
+          const sub = await tx.supplierSubscription.create({
+            data: {
+              supplierAccountId,
+              planId: plan.id,
+              status: "active",
+              billingMode: "manual_grant",
+              currentPeriodStart: now,
+              currentPeriodEnd: end,
+              autoRenew: false,
+              grantedByPlatformUserId: auth.session!.platformUserId,
+              notes: notes || `Manual plan grant (${plan.code}) by ${auth.session!.name}`,
+            },
+          });
+
+          await tx.supplierAccount.update({
+            where: { id: supplierAccountId },
+            data: {
+              accountStatus: "active",
+              suspensionReason: null,
+              suspendedAt: null,
+              ...(plan.code === "SUPPLIER_PREMIUM" ? { isVerifiedDirectory: true } : {}),
+            },
+          });
+
+          return sub;
+        });
+
+        invalidateSupplierEntitlements(supplierAccountId);
+        await logPlatformAudit({
+          platformUserId: auth.session.platformUserId,
+          action: "SUPPLIER_SUBSCRIPTION_MANUAL_GRANT",
+          entity: "supplier_subscriptions",
+          entityId: createdSub.id,
+          details: { supplierAccountId, planCode: plan.code, currentPeriodEnd: end.toISOString() },
+          ipAddress: ip,
+        });
+
+        return NextResponse.json({
+          success: true,
+          subscription: createdSub,
+          message: `Assigned ${plan.name} to ${account.companyName}.`,
+        });
+      }
+
+      const subscriptionId = parseInt(String(body.subscriptionId || ""), 10);
+      if (!subscriptionId || isNaN(subscriptionId)) {
+        return NextResponse.json({ success: false, message: "Valid subscriptionId is required." }, { status: 400 });
+      }
+      const existing = await prisma.supplierSubscription.findUnique({ where: { id: subscriptionId } });
+      if (!existing) {
+        return NextResponse.json({ success: false, message: "Distributor subscription not found." }, { status: 404 });
+      }
+
+      if (action === "extend_period") {
+        const days = Math.max(1, Math.min(365, parseInt(String(body.days || "7"), 10)));
+        const anchor = existing.currentPeriodEnd > now ? existing.currentPeriodEnd : now;
+        const nextEnd = new Date(anchor.getTime() + days * 86_400_000);
+        const updated = await prisma.supplierSubscription.update({
+          where: { id: existing.id },
+          data: {
+            currentPeriodEnd: nextEnd,
+            ...(existing.status === "grace_period" ? { graceEndsAt: nextEnd } : {}),
+          },
+        });
+        invalidateSupplierEntitlements(existing.supplierAccountId);
+        await logPlatformAudit({
+          platformUserId: auth.session.platformUserId,
+          action: "SUPPLIER_SUBSCRIPTION_EXTENDED",
+          entity: "supplier_subscriptions",
+          entityId: existing.id,
+          details: { supplierAccountId: existing.supplierAccountId, addedDays: days },
+          ipAddress: ip,
+        });
+        return NextResponse.json({
+          success: true,
+          subscription: updated,
+          message: `Extended distributor plan by +${days} days.`,
+        });
+      }
+
+      if (action === "cancel_subscription") {
+        const updated = await prisma.supplierSubscription.update({
+          where: { id: existing.id },
+          data: { status: "cancelled", autoRenew: false, cancelAtPeriodEnd: true, cancelledAt: now },
+        });
+        invalidateSupplierEntitlements(existing.supplierAccountId);
+        await logPlatformAudit({
+          platformUserId: auth.session.platformUserId,
+          action: "SUPPLIER_SUBSCRIPTION_CANCELLED",
+          entity: "supplier_subscriptions",
+          entityId: existing.id,
+          details: { supplierAccountId: existing.supplierAccountId },
+          ipAddress: ip,
+        });
+        return NextResponse.json({
+          success: true,
+          subscription: updated,
+          message: "Distributor subscription cancelled.",
+        });
+      }
+
+      return NextResponse.json({ success: false, message: "Unsupported subscription action." }, { status: 400 });
+    }
 
     if (action === "grant_plan") {
       const storeId = parseInt(String(body.storeId || ""), 10);

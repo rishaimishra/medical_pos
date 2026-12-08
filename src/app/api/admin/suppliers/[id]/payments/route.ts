@@ -64,6 +64,9 @@ export async function GET(
             creator: { select: { id: true, name: true, username: true } },
           },
         },
+        creditNotes: {
+          orderBy: { issuedAt: "desc" },
+        },
       },
     });
 
@@ -72,18 +75,19 @@ export async function GET(
     }
 
     const totalPurchased = supplier.purchaseOrders
-      .filter((po) => po.status !== "cancelled" && po.status !== "draft")
+      .filter((po) => ["confirmed", "shipped", "received"].includes(po.status))
       .reduce((sum, po) => sum + Number(po.total || 0), 0);
 
     const totalPaid = supplier.payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-    const outstandingBalance = Math.round((totalPurchased - totalPaid) * 100) / 100;
+    const totalCreditNotes = supplier.creditNotes.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+    const outstandingBalance = Math.max(0, Math.round((totalPurchased - totalPaid - totalCreditNotes) * 100) / 100);
 
     // Build Chronological Ledger Entries
     const ledgerEntries: any[] = [];
 
     // Add Invoices / Purchase Orders
     for (const po of supplier.purchaseOrders) {
-      if (po.status === "cancelled" || po.status === "draft") continue;
+      if (!["confirmed", "shipped", "received"].includes(po.status)) continue;
       ledgerEntries.push({
         type: "purchase",
         id: po.id,
@@ -119,6 +123,21 @@ export async function GET(
       });
     }
 
+    // Add Return Credit Notes issued by Supplier
+    for (const cn of supplier.creditNotes) {
+      ledgerEntries.push({
+        type: "credit_note",
+        id: cn.id,
+        date: cn.issuedAt,
+        docNumber: cn.creditNoteNo,
+        invoiceNo: null,
+        description: `Supplier Return Credit Note (${cn.creditNoteNo})${cn.notes ? ` - ${cn.notes}` : ""}`,
+        debit: 0,
+        credit: Number(cn.amount),
+        createdAt: cn.createdAt,
+      });
+    }
+
     // Sort ascending chronologically to compute accurate running balance
     ledgerEntries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime() || a.id - b.id);
     let running = 0;
@@ -145,10 +164,12 @@ export async function GET(
       summary: {
         totalPurchased: Math.round(totalPurchased * 100) / 100,
         totalPaid: Math.round(totalPaid * 100) / 100,
+        totalCreditNotes: Math.round(totalCreditNotes * 100) / 100,
         outstandingBalance: Math.round(outstandingBalance * 100) / 100,
       },
       ledger: ledgerEntries,
       payments: supplier.payments,
+      creditNotes: supplier.creditNotes,
       purchaseOrders: supplier.purchaseOrders,
     });
   } catch (error: any) {

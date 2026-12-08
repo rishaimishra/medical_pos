@@ -24,6 +24,7 @@ function formatInr(val: number): string {
 }
 
 export default function SuperAdminSubscriptionsPage() {
+  const [scope, setScope] = useState<"store" | "supplier">("store");
   const [loading, setLoading] = useState(true);
   const [subscriptions, setSubscriptions] = useState<any[]>([]);
   const [plans, setPlans] = useState<any[]>([]);
@@ -46,6 +47,7 @@ export default function SuperAdminSubscriptionsPage() {
     setLoading(true);
     try {
       const qs = new URLSearchParams({
+        scope,
         status: statusFilter,
         billingMode: modeFilter,
         ...(search.trim() ? { search: search.trim() } : {}),
@@ -65,7 +67,7 @@ export default function SuperAdminSubscriptionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, modeFilter, search]);
+  }, [scope, statusFilter, modeFilter, search]);
 
   useEffect(() => {
     fetchSubscriptions();
@@ -83,8 +85,10 @@ export default function SuperAdminSubscriptionsPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          scope,
           action: "grant_plan",
           storeId: Number(grantStoreId),
+          ...(scope === "supplier" ? { supplierAccountId: Number(grantStoreId) } : {}),
           planId: Number(grantPlanId),
           periodDays: grantDays ? Number(grantDays) : undefined,
           notes: grantNotes,
@@ -109,7 +113,7 @@ export default function SuperAdminSubscriptionsPage() {
     const res = await fetch("/api/super-admin/subscriptions", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "extend_period", subscriptionId: sub.id, days }),
+      body: JSON.stringify({ scope, action: "extend_period", subscriptionId: sub.id, days }),
     });
     const json = await res.json();
     if (res.ok && json.success) {
@@ -133,7 +137,7 @@ export default function SuperAdminSubscriptionsPage() {
     const res = await fetch("/api/super-admin/subscriptions", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "cancel_subscription", subscriptionId: sub.id }),
+      body: JSON.stringify({ scope, action: "cancel_subscription", subscriptionId: sub.id }),
     });
     const json = await res.json();
     if (res.ok && json.success) {
@@ -150,14 +154,42 @@ export default function SuperAdminSubscriptionsPage() {
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
             <CreditCard className="w-5 h-5 text-teal-700" />
-            <span>Store Plans &amp; Renewals</span>
+            <span>{scope === "supplier" ? "Distributor Plans & Renewals" : "Store Plans & Renewals"}</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Track auto-renewing plans, one-time payments, free trials ending soon, grace periods &amp; manual plan grants.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl bg-white border border-slate-200 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setScope("store");
+                setGrantStoreId("");
+                setGrantPlanId("");
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                scope === "store" ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              Pharmacies
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setScope("supplier");
+                setGrantStoreId("");
+                setGrantPlanId("");
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                scope === "supplier" ? "bg-[#283566] text-white" : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              Distributors
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => setGrantOpen(true)}
@@ -271,7 +303,11 @@ export default function SuperAdminSubscriptionsPage() {
                     <tr key={sub.id} className="hover:bg-slate-50/80">
                       <td className="py-3 px-4">
                         <Link
-                          href={`/super-admin/stores/${sub.storeId}`}
+                          href={
+                            scope === "supplier"
+                              ? `/super-admin/suppliers/${sub.supplierAccountId || sub.storeId}`
+                              : `/super-admin/stores/${sub.storeId}`
+                          }
                           className="font-bold text-slate-900 hover:text-teal-700 inline-flex items-center gap-1"
                         >
                           <span>{sub.storeName}</span>
@@ -354,14 +390,16 @@ export default function SuperAdminSubscriptionsPage() {
             </div>
             <form onSubmit={handleGrantSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Pharmacy Store</label>
+                <label className="block font-bold text-slate-700 mb-1">
+                  {scope === "supplier" ? "Distributor Company" : "Pharmacy Store"}
+                </label>
                 <select
                   required
                   value={grantStoreId}
                   onChange={(e) => setGrantStoreId(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200"
                 >
-                  <option value="">Select Store...</option>
+                  <option value="">{scope === "supplier" ? "Select Distributor..." : "Select Store..."}</option>
                   {stores.map((st) => (
                     <option key={st.id} value={st.id}>
                       #{st.id} — {st.storeName}

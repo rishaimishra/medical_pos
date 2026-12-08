@@ -847,7 +847,9 @@ export async function PUT(req: NextRequest) {
       const phone = body.phone !== undefined ? (body.phone ? body.phone.trim() : null) : existing.phone;
       const supplierId = body.supplierId ? parseInt(body.supplierId, 10) : existing.supplierId;
       if (supplierId !== existing.supplierId && auth.session.storeId) {
-        const nextSup = await prisma.supplier.findUnique({ where: { id: supplierId }, select: { storeId: true } });
+        const nextSup = supplierId
+          ? await prisma.supplier.findUnique({ where: { id: supplierId }, select: { storeId: true } })
+          : null;
         if (!nextSup || nextSup.storeId !== auth.session.storeId) {
           return NextResponse.json({ success: false, message: "Selected supplier vendor does not belong to your store." }, { status: 404 });
         }

@@ -28,7 +28,12 @@ export async function GET(req: NextRequest) {
     filterStoreId && !isNaN(filterStoreId) ? { storeId: filterStoreId } : {};
   const supplierStoreScope =
     filterStoreId && !isNaN(filterStoreId)
-      ? { supplier: { storeId: filterStoreId } }
+      ? {
+          OR: [
+            { supplier: { storeId: filterStoreId } },
+            { supplierAccount: { suppliers: { some: { storeId: filterStoreId, connectionStatus: "linked" } } } },
+          ],
+        }
       : {};
 
   try {
@@ -111,17 +116,23 @@ export async function GET(req: NextRequest) {
     if (tab === "suppliers") {
       const where: any = {};
       if (filterStoreId && !isNaN(filterStoreId)) {
-        where.supplier = { storeId: filterStoreId };
+        where.OR = [
+          { supplier: { storeId: filterStoreId } },
+          { supplierAccount: { suppliers: { some: { storeId: filterStoreId, connectionStatus: "linked" } } } },
+        ];
       }
       if (statusParam === "active") where.active = true;
       else if (statusParam === "inactive") where.active = false;
       if (search) {
-        where.OR = [
+        const searchOr = [
           { name: { contains: search, mode: "insensitive" } },
           { username: { contains: search, mode: "insensitive" } },
           { email: { contains: search, mode: "insensitive" } },
+          { role: { contains: search, mode: "insensitive" } },
           { supplier: { name: { contains: search, mode: "insensitive" } } },
+          { supplierAccount: { companyName: { contains: search, mode: "insensitive" } } },
         ];
+        where.AND = [...(where.AND || []), { OR: searchOr }];
       }
 
       const [rows, total] = await Promise.all([
@@ -136,15 +147,30 @@ export async function GET(req: NextRequest) {
             username: true,
             email: true,
             phone: true,
+            role: true,
             active: true,
             verified: true,
             lastLogin: true,
+            customRole: { select: { name: true } },
             supplier: {
               select: {
                 id: true,
                 name: true,
                 storeId: true,
                 store: { select: { storeName: true } },
+              },
+            },
+            supplierAccount: {
+              select: {
+                id: true,
+                companyName: true,
+                accountStatus: true,
+                _count: { select: { suppliers: true } },
+                subscriptions: {
+                  orderBy: { id: "desc" },
+                  take: 1,
+                  include: { plan: { select: { name: true, code: true } } },
+                },
               },
             },
           },
@@ -319,16 +345,48 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (userType === "supplier_user") {
+      const targetSupUser = await prisma.supplierUser.findUnique({
+        where: { id },
+        select: { id: true, supplierAccountId: true, role: true, active: true, username: true },
+      });
+      if (!targetSupUser) {
+        return NextResponse.json({ success: false, message: "Distributor user not found." }, { status: 404 });
+      }
+      const nextActive = Boolean(body.active);
+      if (
+        targetSupUser.role.toLowerCase() === "owner" &&
+        targetSupUser.active &&
+        !nextActive &&
+        targetSupUser.supplierAccountId
+      ) {
+        const otherActiveOwners = await prisma.supplierUser.count({
+          where: {
+            supplierAccountId: targetSupUser.supplierAccountId,
+            role: "owner",
+            active: true,
+            id: { not: id },
+          },
+        });
+        if (otherActiveOwners < 1) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: "Security Protection: Cannot disable the last active Owner login for this distributor.",
+            },
+            { status: 400 }
+          );
+        }
+      }
       const updated = await prisma.supplierUser.update({
         where: { id },
-        data: { active: Boolean(body.active) },
+        data: { active: nextActive },
       });
       await logPlatformAudit({
         platformUserId: auth.session.platformUserId,
         action: updated.active ? "GLOBAL_SUPPLIER_USER_ACTIVATED" : "GLOBAL_SUPPLIER_USER_DEACTIVATED",
         entity: "supplier_users",
         entityId: id,
-        details: { username: updated.username },
+        details: { username: updated.username, supplierAccountId: targetSupUser.supplierAccountId },
         ipAddress: ip,
       });
       return NextResponse.json({ success: true, active: updated.active });

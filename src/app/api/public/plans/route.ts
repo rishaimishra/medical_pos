@@ -23,6 +23,7 @@ export async function GET() {
       }),
       prisma.subscriptionPlan.findMany({
         where: {
+          planScope: "store",
           isActive: true,
           OR: [{ isPublic: true }, { code: "FREE_TRIAL" }],
         },

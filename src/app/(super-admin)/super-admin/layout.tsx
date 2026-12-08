@@ -21,6 +21,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Truck,
   Users,
   X,
 } from "lucide-react";
@@ -53,6 +54,7 @@ const SUPER_ADMIN_NAV: NavGroup[] = [
       { id: "dashboard", label: "Dashboard", href: "/super-admin/dashboard", icon: LayoutDashboard },
       { id: "stores", label: "All Pharmacies", href: "/super-admin/stores", icon: Building2 },
       { id: "branches", label: "All Branches", href: "/super-admin/branches", icon: GitBranch },
+      { id: "suppliers", label: "All Distributors", href: "/super-admin/suppliers", icon: Truck },
       { id: "users", label: "All Users & Roles", href: "/super-admin/users", icon: Users },
       { id: "announcements", label: "Announcements", href: "/super-admin/announcements", icon: Megaphone },
     ],
@@ -91,9 +93,10 @@ function SuperAdminLayoutInner({ children }: { children: React.ReactNode }) {
   const [cmdResults, setCmdResults] = useState<{
     stores: any[];
     branches: any[];
+    suppliers: any[];
     plans: any[];
     invoices: any[];
-  }>({ stores: [], branches: [], plans: [], invoices: [] });
+  }>({ stores: [], branches: [], suppliers: [], plans: [], invoices: [] });
   const cmdInputRef = useRef<HTMLInputElement>(null);
 
   // Password Change Modal
@@ -154,7 +157,7 @@ function SuperAdminLayoutInner({ children }: { children: React.ReactNode }) {
     if (!cmdOpen) return;
     const q = cmdQuery.trim();
     if (!q) {
-      setCmdResults({ stores: [], branches: [], plans: [], invoices: [] });
+      setCmdResults({ stores: [], branches: [], suppliers: [], plans: [], invoices: [] });
       return;
     }
     let cancelled = false;
@@ -169,6 +172,7 @@ function SuperAdminLayoutInner({ children }: { children: React.ReactNode }) {
           setCmdResults({
             stores: json.stores || [],
             branches: json.branches || [],
+            suppliers: json.suppliers || [],
             plans: json.plans || [],
             invoices: json.invoices || [],
           });
@@ -510,6 +514,35 @@ function SuperAdminLayoutInner({ children }: { children: React.ReactNode }) {
                     </div>
                   )}
 
+                  {cmdResults.suppliers.length > 0 && (
+                    <div>
+                      <p className="px-2 pb-1 text-[10px] font-bold uppercase text-slate-400">
+                        Distributors ({cmdResults.suppliers.length})
+                      </p>
+                      {cmdResults.suppliers.map((sup) => (
+                        <button
+                          key={sup.id}
+                          type="button"
+                          onClick={() => {
+                            setCmdOpen(false);
+                            router.push(`/super-admin/suppliers/${sup.id}`);
+                          }}
+                          className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-indigo-50 text-left cursor-pointer"
+                        >
+                          <div>
+                            <p className="font-bold text-slate-800">{sup.companyName}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {sup.city || "India"} • Invite: {sup.inviteCode}
+                            </p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-[#283566]">
+                            {sup.accountStatus}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   {cmdResults.plans.length > 0 && (
                     <div>
                       <p className="px-2 pb-1 text-[10px] font-bold uppercase text-slate-400">
@@ -553,7 +586,7 @@ function SuperAdminLayoutInner({ children }: { children: React.ReactNode }) {
                         >
                           <div>
                             <p className="font-mono font-bold text-slate-800">{inv.invoiceNo}</p>
-                            <p className="text-[11px] text-slate-500">{inv.store?.storeName}</p>
+                            <p className="text-[11px] text-slate-500">{inv.entityName || inv.store?.storeName}</p>
                           </div>
                           <span className="font-bold text-slate-700">₹{inv.totalAmount}</span>
                         </button>
@@ -564,6 +597,7 @@ function SuperAdminLayoutInner({ children }: { children: React.ReactNode }) {
                   {!cmdLoading &&
                     cmdResults.stores.length === 0 &&
                     cmdResults.branches.length === 0 &&
+                    cmdResults.suppliers.length === 0 &&
                     cmdResults.plans.length === 0 &&
                     cmdResults.invoices.length === 0 && (
                       <p className="text-center text-slate-400 py-6">No matching platform records found.</p>

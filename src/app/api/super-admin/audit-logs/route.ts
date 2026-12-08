@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  const source = (searchParams.get("source") || "all").toLowerCase(); // all | platform | store
+  const source = (searchParams.get("source") || "all").toLowerCase(); // all | platform | store | supplier
   const storeIdParam = searchParams.get("storeId");
   const branchIdParam = searchParams.get("branchId");
   const actionParam = (searchParams.get("action") || "").trim();
@@ -77,11 +77,27 @@ export async function GET(req: NextRequest) {
       ];
     }
 
+    const supplierWhere: any = {};
+    if (storeIdFilter) supplierWhere.storeId = storeIdFilter;
+    if (actionParam && actionParam !== "all") supplierWhere.action = actionParam;
+    if (hasDateFilter) supplierWhere.createdAt = createdAtFilter;
+    if (search) {
+      supplierWhere.OR = [
+        { action: { contains: search, mode: "insensitive" } },
+        { entity: { contains: search, mode: "insensitive" } },
+        { details: { contains: search, mode: "insensitive" } },
+        { ipAddress: { contains: search, mode: "insensitive" } },
+        { supplierAccount: { companyName: { contains: search, mode: "insensitive" } } },
+        { supplierUser: { name: { contains: search, mode: "insensitive" } } },
+        { supplierUser: { username: { contains: search, mode: "insensitive" } } },
+      ];
+    }
+
     const isExport = format === "csv" || format === "xlsx" || format === "excel";
     const fetchTake = isExport ? 1000 : 300;
 
-    const [platformLogs, storeLogs, stores, branches] = await Promise.all([
-      source === "store" || branchIdFilter
+    const [platformLogs, storeLogs, supplierLogs, stores, branches] = await Promise.all([
+      source === "store" || source === "supplier" || branchIdFilter
         ? Promise.resolve([])
         : prisma.platformAuditLog.findMany({
             where: platformWhere,
@@ -91,7 +107,7 @@ export async function GET(req: NextRequest) {
               platformUser: { select: { id: true, name: true, username: true, role: true } },
             },
           }),
-      source === "platform"
+      source === "platform" || source === "supplier"
         ? Promise.resolve([])
         : prisma.auditLog.findMany({
             where: storeWhere,
@@ -101,6 +117,17 @@ export async function GET(req: NextRequest) {
               store: { select: { id: true, storeName: true } },
               branch: { select: { id: true, code: true, name: true } },
               user: { select: { id: true, name: true, username: true, role: true } },
+            },
+          }),
+      source === "platform" || source === "store" || branchIdFilter
+        ? Promise.resolve([])
+        : prisma.supplierAuditLog.findMany({
+            where: supplierWhere,
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: fetchTake,
+            include: {
+              supplierAccount: { select: { id: true, companyName: true } },
+              supplierUser: { select: { id: true, name: true, username: true, role: true } },
             },
           }),
       prisma.settings.findMany({
@@ -145,6 +172,25 @@ export async function GET(req: NextRequest) {
         branchName: l.branch ? `[${l.branch.code}] ${l.branch.name}` : null,
         actorName: l.user?.name || "Portal / System",
         actorRole: l.user?.role || "portal",
+        action: l.action,
+        entity: l.entity,
+        entityId: l.entityId,
+        details: l.details,
+        ipAddress: l.ipAddress || "127.0.0.1",
+        createdAt: l.createdAt.toISOString(),
+      })),
+      ...supplierLogs.map((l) => ({
+        uid: `supplier-${l.id}`,
+        id: l.id,
+        source: "supplier" as const,
+        storeId: l.storeId,
+        storeName:
+          l.supplierAccount?.companyName ||
+          (l.storeId ? storeNameMap.get(l.storeId) || `Store #${l.storeId}` : "Distributor Portal"),
+        branchId: null as number | null,
+        branchName: l.storeId ? `Store: ${storeNameMap.get(l.storeId) || `#${l.storeId}`}` : "Distributor",
+        actorName: l.supplierUser?.name || "Distributor System",
+        actorRole: l.supplierUser?.role || "owner",
         action: l.action,
         entity: l.entity,
         entityId: l.entityId,
@@ -266,6 +312,7 @@ export async function GET(req: NextRequest) {
         totalEvents: totalCount,
         platformEvents: unified.filter((u) => u.source === "platform").length,
         storeEvents: unified.filter((u) => u.source === "store").length,
+        supplierEvents: unified.filter((u) => u.source === "supplier").length,
       },
       filterOptions: {
         stores,

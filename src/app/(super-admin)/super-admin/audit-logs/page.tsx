@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Truck,
 } from "lucide-react";
 import { toast } from "@/stores/useToastStore";
 
@@ -24,7 +25,7 @@ export default function SuperAdminAuditLogsPage() {
     actions: string[];
   }>({ stores: [], branches: [], actions: [] });
 
-  const [source, setSource] = useState<"all" | "platform" | "store">("all");
+  const [source, setSource] = useState<"all" | "platform" | "store" | "supplier">("all");
   const [storeId, setStoreId] = useState("all");
   const [branchId, setBranchId] = useState("all");
   const [action, setAction] = useState("all");
@@ -116,7 +117,7 @@ export default function SuperAdminAuditLogsPage() {
       </div>
 
       {/* Summary Cards + Source Switcher */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <button
           type="button"
           onClick={() => {
@@ -162,6 +163,23 @@ export default function SuperAdminAuditLogsPage() {
             Store &amp; Branch Security Logs
           </div>
           <div className="text-2xl font-extrabold text-emerald-700 mt-1">{summary?.storeEvents ?? 0}</div>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setSource("supplier");
+            setBranchId("all");
+            setPage(1);
+          }}
+          className={`text-left p-4 rounded-2xl border cursor-pointer transition-colors ${
+            source === "supplier" ? "bg-indigo-50/70 border-[#283566]" : "bg-white border-slate-200"
+          }`}
+        >
+          <div className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
+            <Truck className="w-3.5 h-3.5 text-[#283566]" />
+            Distributor Activity Logs
+          </div>
+          <div className="text-2xl font-extrabold text-[#283566] mt-1">{summary?.supplierEvents ?? 0}</div>
         </button>
       </div>
 
@@ -287,6 +305,8 @@ export default function SuperAdminAuditLogsPage() {
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                             row.source === "platform"
                               ? "bg-indigo-50 text-indigo-700"
+                              : row.source === "supplier"
+                              ? "bg-amber-50 text-amber-800"
                               : "bg-emerald-50 text-emerald-700"
                           }`}
                         >

@@ -22,8 +22,12 @@ import {
   X,
   Copy,
   Check,
+  Link2,
+  BadgeCheck,
+  RotateCcw,
 } from "lucide-react";
 import { useBranchStore } from "@/stores/useBranchStore";
+import { SupplierNetworkExtrasModal } from "@/components/admin/SupplierNetworkExtrasModal";
 
 interface SupplierRecord {
   id: number;
@@ -35,12 +39,22 @@ interface SupplierRecord {
   gstNo?: string | null;
   dlNo?: string | null;
   paymentTerms: number;
+  connectionStatus?: string;
+  supplierAccountId?: number | null;
+  supplierAccount?: {
+    id: number;
+    inviteCode: string;
+    isVerifiedDirectory?: boolean;
+    city?: string | null;
+    state?: string | null;
+  } | null;
   batchesCount: number;
   purchaseOrdersCount: number;
   paymentsCount: number;
   portalUsersCount: number;
   totalPurchased: number;
   totalPaid: number;
+  totalCreditNotes?: number;
   outstandingBalance: number;
   portalUser?: {
     id: number;
@@ -93,9 +107,11 @@ export default function SuppliersPage() {
   const [showLedgerModal, setShowLedgerModal] = useState(false);
   const [ledgerSupplier, setLedgerSupplier] = useState<SupplierRecord | null>(null);
   const [ledgerData, setLedgerData] = useState<{
-    summary: { totalPurchased: number; totalPaid: number; outstandingBalance: number };
+    summary: { totalPurchased: number; totalPaid: number; totalCreditNotes?: number; outstandingBalance: number };
     ledger: any[];
   } | null>(null);
+  const [networkModalMode, setNetworkModalMode] = useState<"link_code" | "directory" | "returns" | null>(null);
+  const [returnTargetSupplierId, setReturnTargetSupplierId] = useState<number | null>(null);
   const [loadingLedger, setLoadingLedger] = useState(false);
   const [paymentForm, setPaymentForm] = useState({
     amount: "",
@@ -463,7 +479,37 @@ export default function SuppliersPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setNetworkModalMode("link_code")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-900 text-xs font-bold transition-colors cursor-pointer"
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            <span>Connect by Code</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setNetworkModalMode("directory")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-[#0F6E56] text-xs font-bold transition-colors cursor-pointer"
+          >
+            <BadgeCheck className="w-3.5 h-3.5" />
+            <span>Verified Suppliers &amp; Quotes</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setReturnTargetSupplierId(suppliers[0]?.id || null);
+              setNetworkModalMode("returns");
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-800 text-xs font-bold transition-colors cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Return Stock</span>
+          </button>
+
           <button
             onClick={handleDownloadCSV}
             disabled={downloadingCSV}
@@ -609,10 +655,60 @@ export default function SuppliersPage() {
                   <tr key={sup.id} className="hover:bg-slate-50/60 transition-colors">
                     {/* Name & Contact */}
                     <td className="py-3.5 px-4">
-                      <div className="font-extrabold text-slate-900 text-sm">{sup.name}</div>
+                      <div className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
+                        <span>{sup.name}</span>
+                        {sup.supplierAccount?.isVerifiedDirectory && (
+                          <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        )}
+                      </div>
                       {sup.contact && (
                         <div className="text-[11px] text-slate-500 font-medium">
                           Contact: {sup.contact}
+                        </div>
+                      )}
+                      {sup.supplierAccount?.inviteCode && (
+                        <span className="text-[10px] font-mono text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded mt-0.5 inline-block">
+                          Synced • {sup.supplierAccount.inviteCode}
+                        </span>
+                      )}
+                      {sup.connectionStatus === "pending_store_approval" && (
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const r = await fetch("/api/admin/suppliers", {
+                                method: "PUT",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ id: sup.id, action: "approve_join" }),
+                              });
+                              const j = await r.json();
+                              if (j.success) {
+                                showToast(j.message);
+                                fetchSuppliers();
+                              }
+                            }}
+                            className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold cursor-pointer"
+                          >
+                            Approve Connect
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const r = await fetch("/api/admin/suppliers", {
+                                method: "PUT",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ id: sup.id, action: "reject_join" }),
+                              });
+                              const j = await r.json();
+                              if (j.success) {
+                                showToast(j.message);
+                                fetchSuppliers();
+                              }
+                            }}
+                            className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer"
+                          >
+                            Decline
+                          </button>
                         </div>
                       )}
                     </td>
@@ -703,6 +799,18 @@ export default function SuppliersPage() {
                           className="p-1.5 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-900 transition-colors"
                         >
                           <CreditCard className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReturnTargetSupplierId(sup.id);
+                            setNetworkModalMode("returns");
+                          }}
+                          title="Return Expired or Damaged Stock"
+                          className="p-1.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 transition-colors"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
                         </button>
 
                         <button
@@ -963,9 +1071,9 @@ export default function SuppliersPage() {
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block">Total Payments</span>
+                <span className="text-slate-500 block">Payments &amp; Return Credits</span>
                 <span className="text-base font-extrabold text-emerald-700">
-                  ₹{(ledgerData?.summary?.totalPaid ?? ledgerSupplier.totalPaid).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  ₹{((ledgerData?.summary?.totalPaid ?? ledgerSupplier.totalPaid) + (ledgerData?.summary?.totalCreditNotes ?? ledgerSupplier.totalCreditNotes ?? 0)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </span>
               </div>
               <div>
@@ -1082,6 +1190,10 @@ export default function SuppliersPage() {
                             {item.type === "purchase" ? (
                               <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold text-[10px]">
                                 PO Inward
+                              </span>
+                            ) : item.type === "credit_note" ? (
+                              <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-bold text-[10px]">
+                                Return Credit
                               </span>
                             ) : (
                               <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold text-[10px]">
@@ -1333,6 +1445,17 @@ export default function SuppliersPage() {
           </div>
         </div>
       )}
+
+      <SupplierNetworkExtrasModal
+        mode={networkModalMode}
+        suppliers={suppliers}
+        defaultSupplierId={returnTargetSupplierId}
+        onClose={() => setNetworkModalMode(null)}
+        onCompleted={(msg) => {
+          showToast(msg);
+          fetchSuppliers();
+        }}
+      />
     </div>
   );
 }

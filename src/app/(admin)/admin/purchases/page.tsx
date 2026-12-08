@@ -129,6 +129,9 @@ export default function PurchaseOrdersPage() {
   });
   const [savingPO, setSavingPO] = useState(false);
   const [poError, setPoError] = useState<string | null>(null);
+  const [supplierCatalog, setSupplierCatalog] = useState<any[]>([]);
+  const [loadingSupCatalog, setLoadingSupCatalog] = useState(false);
+  const [addingCatId, setAddingCatId] = useState<number | null>(null);
 
   // Modal 2: Smart Auto-PO Suggestions
   const [showAutoPOModal, setShowAutoPOModal] = useState(false);
@@ -213,6 +216,100 @@ export default function PurchaseOrdersPage() {
     fetchPurchaseOrders();
     loadSuppliersAndMedicines();
   }, [fetchPurchaseOrders, loadSuppliersAndMedicines]);
+
+  useEffect(() => {
+    if (!showNewPOModal || !poForm.supplierId) {
+      setSupplierCatalog([]);
+      return;
+    }
+    setLoadingSupCatalog(true);
+    fetch(`/api/admin/suppliers/catalog?mode=catalog&supplierId=${poForm.supplierId}`, {
+      cache: "no-store",
+    })
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.success && Array.isArray(json.items)) {
+          setSupplierCatalog(json.items);
+        } else {
+          setSupplierCatalog([]);
+        }
+      })
+      .catch(() => setSupplierCatalog([]))
+      .finally(() => setLoadingSupCatalog(false));
+  }, [showNewPOModal, poForm.supplierId]);
+
+  const handleAddCatalogItemToPO = async (cat: any) => {
+    setAddingCatId(cat.id);
+    setPoError(null);
+    try {
+      let matched = medicinesList.find(
+        (m) => m.name.toLowerCase() === String(cat.medicineName || "").trim().toLowerCase()
+      );
+      if (!matched) {
+        const sRes = await fetch(
+          `/api/admin/medicines?search=${encodeURIComponent(cat.medicineName)}&limit=10`
+        );
+        const sJson = await sRes.json();
+        matched = (sJson.medicines || []).find(
+          (m: any) => m.name.toLowerCase() === String(cat.medicineName || "").trim().toLowerCase()
+        );
+      }
+      if (!matched) {
+        const cRes = await fetch("/api/admin/medicines", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: cat.medicineName,
+            genericName: cat.genericName || undefined,
+            company: cat.company || "Distributor Brand",
+            category: cat.category || "Tablet",
+            hsnCode: cat.hsnCode || undefined,
+            gstPercent: Number(cat.gstPercent ?? 12),
+          }),
+        });
+        const cJson = await cRes.json();
+        if (cRes.ok && cJson.success && (cJson.medicine || cJson.data)) {
+          matched = cJson.medicine || cJson.data;
+        } else {
+          setPoError(cJson.message || `Could not prepare medicine '${cat.medicineName}'.`);
+          return;
+        }
+      }
+
+      const unitPrice = Number(cat.wholesaleRate || 0);
+      const mrp = Number(cat.mrp || 0);
+      const defaultQty = cat.schemeActive && cat.bonusBuyQty > 0 ? cat.bonusBuyQty : 10;
+
+      setPoForm((prev) => {
+        const exists = prev.items.find((i) => i.medicineId === matched.id);
+        if (exists) {
+          return {
+            ...prev,
+            items: prev.items.map((i) =>
+              i.medicineId === matched.id ? { ...i, quantity: i.quantity + defaultQty, price: unitPrice, mrp } : i
+            ),
+          };
+        }
+        return {
+          ...prev,
+          items: [
+            ...prev.items,
+            {
+              medicineId: matched.id,
+              medicineName: matched.name,
+              company: matched.company || cat.company || "Generic",
+              category: matched.category || cat.category || "Tablet",
+              quantity: defaultQty,
+              price: unitPrice,
+              mrp,
+            },
+          ],
+        };
+      });
+    } finally {
+      setAddingCatId(null);
+    }
+  };
 
   // Open New PO Modal
   const handleOpenNewPO = () => {
@@ -1043,6 +1140,48 @@ export default function PurchaseOrdersPage() {
                   )}
                 </div>
               </div>
+
+              {/* Synced Distributor Price List & Active Offers */}
+              {(loadingSupCatalog || supplierCatalog.length > 0) && (
+                <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold text-indigo-950 flex items-center gap-1.5 text-xs">
+                      <Sparkles className="w-4 h-4 text-amber-600" />
+                      <span>Distributor&apos;s Price List &amp; Special Offers ({supplierCatalog.length})</span>
+                    </span>
+                    {loadingSupCatalog && <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-700" />}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-44 overflow-y-auto">
+                    {supplierCatalog.map((cat) => (
+                      <div
+                        key={cat.id}
+                        className="p-2.5 rounded-xl bg-white border border-indigo-100 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 truncate">{cat.medicineName}</p>
+                          <p className="text-[11px] text-slate-500">
+                            Rate: <strong className="text-[#0F6E56]">₹{Number(cat.wholesaleRate).toFixed(2)}</strong> • MRP ₹
+                            {Number(cat.mrp).toFixed(2)}
+                          </p>
+                          {cat.schemeActive && (
+                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">
+                              {cat.schemeLabel || `${cat.bonusBuyQty}+${cat.bonusFreeQty} Free`}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={addingCatId === cat.id}
+                          onClick={() => handleAddCatalogItemToPO(cat)}
+                          className="shrink-0 px-2.5 py-1.5 rounded-lg bg-[#0F6E56] hover:bg-[#0b5643] text-white text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {addingCatId === cat.id ? "..." : "+ Add"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Added Line Items Table */}
               <div className="space-y-2">

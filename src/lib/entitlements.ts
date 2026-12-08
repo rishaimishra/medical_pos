@@ -4,6 +4,17 @@ import { NextResponse } from "next/server";
 import { prisma } from "./prisma";
 import { PRESCRIPTION_STORAGE_DIR } from "./prescriptionFiles";
 import {
+  DEFAULT_SUPPLIER_PLANS,
+  SupplierFeatureKey,
+  SupplierPlanFeatureFlags,
+  SupplierPlanQuotaLimits,
+  SupplierQuotaResourceKey,
+  buildEmptySupplierFeatureFlags,
+  parseSupplierCustomFeaturesJson,
+  parseSupplierCustomLimitsJson,
+  parseSupplierFeaturesJson,
+} from "./supplierFeatures";
+import {
   DEFAULT_SAAS_PLANS,
   FeatureKey,
   PlanFeatureFlags,
@@ -596,3 +607,373 @@ export async function requireCustomerPortalFeature(
 
   return lastGate || requireStoreFeature(storeIds[0] ?? null, featureKey, { forExternalPortal: true });
 }
+
+// ============================================================================
+// SUPPLIER PORTAL ENTITLEMENTS & QUOTA ENGINE (3-Tier: Free / Basic / Premium)
+// ============================================================================
+
+export interface ResolvedSupplierEntitlements {
+  supplierAccountId: number;
+  accountStatus: string;
+  suspensionReason: string | null;
+  subscriptionId: number | null;
+  subscriptionStatus: string;
+  planId: number | null;
+  planCode: string;
+  planName: string;
+  billingCycle: string;
+  currentPeriodEnd: string | null;
+  graceEndsAt: string | null;
+  graceDaysRemaining: number | null;
+  inGracePeriod: boolean;
+  isReadOnlyLocked: boolean;
+  features: SupplierPlanFeatureFlags;
+  limits: SupplierPlanQuotaLimits;
+  cachedAt: number;
+}
+
+const supplierEntitlementCache = new Map<number, ResolvedSupplierEntitlements>();
+
+export function invalidateSupplierEntitlements(supplierAccountId?: number | null) {
+  if (supplierAccountId && Number.isFinite(supplierAccountId)) {
+    supplierEntitlementCache.delete(supplierAccountId);
+  } else {
+    supplierEntitlementCache.clear();
+  }
+}
+
+function getDefaultFreeSupplierPlanDef() {
+  return DEFAULT_SUPPLIER_PLANS.find((p) => p.code === "SUPPLIER_FREE")!;
+}
+
+export async function resolveSupplierEntitlements(
+  supplierAccountId: number | null | undefined
+): Promise<ResolvedSupplierEntitlements> {
+  const now = new Date();
+  const freeDef = getDefaultFreeSupplierPlanDef();
+
+  if (!supplierAccountId || isNaN(supplierAccountId)) {
+    return {
+      supplierAccountId: 0,
+      accountStatus: "active",
+      suspensionReason: null,
+      subscriptionId: null,
+      subscriptionStatus: "active",
+      planId: null,
+      planCode: freeDef.code,
+      planName: freeDef.name,
+      billingCycle: freeDef.billingCycle,
+      currentPeriodEnd: null,
+      graceEndsAt: null,
+      graceDaysRemaining: null,
+      inGracePeriod: false,
+      isReadOnlyLocked: false,
+      features: { ...freeDef.features },
+      limits: {
+        maxConnectedStores: freeDef.maxConnectedStores,
+        maxSupplierStaff: freeDef.maxSupplierStaff,
+        maxCatalogSkus: freeDef.maxCatalogSkus,
+        maxMonthlyOrders: freeDef.maxMonthlyOrders,
+        maxActiveSchemes: freeDef.maxActiveSchemes,
+      },
+      cachedAt: now.getTime(),
+    };
+  }
+
+  const cached = supplierEntitlementCache.get(supplierAccountId);
+  if (cached && now.getTime() - cached.cachedAt < CACHE_TTL_MS) {
+    return cached;
+  }
+
+  const [account, sub, freePlanRow] = await Promise.all([
+    prisma.supplierAccount.findUnique({
+      where: { id: supplierAccountId },
+      select: { id: true, accountStatus: true, suspensionReason: true },
+    }),
+    prisma.supplierSubscription.findFirst({
+      where: { supplierAccountId },
+      orderBy: [{ id: "desc" }],
+      include: { plan: true },
+    }),
+    prisma.subscriptionPlan.findUnique({
+      where: { code: "SUPPLIER_FREE" },
+    }),
+  ]);
+
+  const accountStatus = (account?.accountStatus || "active").toLowerCase();
+  const suspensionReason = account?.suspensionReason || null;
+  const hardSuspended = accountStatus === "suspended" || accountStatus === "archived";
+
+  if (!sub) {
+    const baseFeatures = freePlanRow
+      ? parseSupplierFeaturesJson(freePlanRow.featuresJson)
+      : { ...freeDef.features };
+    const baseLimits: SupplierPlanQuotaLimits = {
+      maxConnectedStores: freePlanRow?.maxConnectedStores ?? freeDef.maxConnectedStores,
+      maxSupplierStaff: freePlanRow?.maxSupplierStaff ?? freeDef.maxSupplierStaff,
+      maxCatalogSkus: freePlanRow?.maxCatalogSkus ?? freeDef.maxCatalogSkus,
+      maxMonthlyOrders: freePlanRow?.maxMonthlyOrders ?? freeDef.maxMonthlyOrders,
+      maxActiveSchemes: freePlanRow?.maxActiveSchemes ?? freeDef.maxActiveSchemes,
+    };
+
+    const res: ResolvedSupplierEntitlements = {
+      supplierAccountId,
+      accountStatus,
+      suspensionReason,
+      subscriptionId: null,
+      subscriptionStatus: hardSuspended ? "suspended" : "active",
+      planId: freePlanRow?.id ?? null,
+      planCode: freePlanRow?.code ?? freeDef.code,
+      planName: freePlanRow?.name ?? freeDef.name,
+      billingCycle: freePlanRow?.billingCycle ?? freeDef.billingCycle,
+      currentPeriodEnd: null,
+      graceEndsAt: null,
+      graceDaysRemaining: null,
+      inGracePeriod: false,
+      isReadOnlyLocked: hardSuspended,
+      features: hardSuspended ? buildEmptySupplierFeatureFlags(false) : baseFeatures,
+      limits: baseLimits,
+      cachedAt: now.getTime(),
+    };
+    supplierEntitlementCache.set(supplierAccountId, res);
+    return res;
+  }
+
+  const baseFeatures = parseSupplierFeaturesJson(sub.plan.featuresJson);
+  const customFeatures = parseSupplierCustomFeaturesJson(sub.customFeaturesJson);
+  const customLimits = parseSupplierCustomLimitsJson(sub.customLimitsJson);
+  const mergedFeatures: SupplierPlanFeatureFlags = { ...baseFeatures, ...customFeatures };
+  const mergedLimits: SupplierPlanQuotaLimits = {
+    maxConnectedStores: customLimits.maxConnectedStores ?? sub.plan.maxConnectedStores,
+    maxSupplierStaff: customLimits.maxSupplierStaff ?? sub.plan.maxSupplierStaff,
+    maxCatalogSkus: customLimits.maxCatalogSkus ?? sub.plan.maxCatalogSkus,
+    maxMonthlyOrders: customLimits.maxMonthlyOrders ?? sub.plan.maxMonthlyOrders,
+    maxActiveSchemes: customLimits.maxActiveSchemes ?? sub.plan.maxActiveSchemes,
+  };
+
+  const subStatus = (sub.status || "active").toLowerCase();
+  const isCancelledPastEnd = subStatus === "cancelled" && sub.currentPeriodEnd < now;
+  const isInGrace =
+    !hardSuspended &&
+    (subStatus === "grace_period" ||
+      accountStatus === "grace_period" ||
+      (subStatus === "past_due" && (!sub.graceEndsAt || sub.graceEndsAt >= now)));
+  const isGraceExpired = subStatus === "grace_period" && sub.graceEndsAt ? sub.graceEndsAt < now : false;
+  const isPeriodExpired =
+    Number(sub.plan.priceInr) > 0 &&
+    subStatus === "active" &&
+    sub.currentPeriodEnd < now &&
+    sub.billingMode === "razorpay_order";
+
+  const isReadOnlyLocked =
+    hardSuspended ||
+    subStatus === "expired" ||
+    subStatus === "suspended" ||
+    isCancelledPastEnd ||
+    isGraceExpired;
+
+  // If paid plan expired or cancelled, fall back to Free fulfillment features unless account is suspended
+  let effectiveFeatures: SupplierPlanFeatureFlags = { ...mergedFeatures };
+  let effectiveLimits: SupplierPlanQuotaLimits = { ...mergedLimits };
+  if (hardSuspended) {
+    effectiveFeatures = buildEmptySupplierFeatureFlags(false);
+  } else if (isReadOnlyLocked || isInGrace || isPeriodExpired) {
+    effectiveFeatures = buildEmptySupplierFeatureFlags(false);
+    effectiveLimits = {
+      maxConnectedStores: freePlanRow?.maxConnectedStores ?? freeDef.maxConnectedStores,
+      maxSupplierStaff: freePlanRow?.maxSupplierStaff ?? freeDef.maxSupplierStaff,
+      maxCatalogSkus: freePlanRow?.maxCatalogSkus ?? freeDef.maxCatalogSkus,
+      maxMonthlyOrders: freePlanRow?.maxMonthlyOrders ?? freeDef.maxMonthlyOrders,
+      maxActiveSchemes: freePlanRow?.maxActiveSchemes ?? freeDef.maxActiveSchemes,
+    };
+  }
+
+  const graceDaysRemaining =
+    isInGrace && sub.graceEndsAt && !isGraceExpired
+      ? diffWholeDaysCeil(sub.graceEndsAt, now)
+      : isInGrace
+      ? 7
+      : null;
+
+  const res: ResolvedSupplierEntitlements = {
+    supplierAccountId,
+    accountStatus,
+    suspensionReason,
+    subscriptionId: sub.id,
+    subscriptionStatus: isReadOnlyLocked ? "expired" : subStatus,
+    planId: sub.plan.id,
+    planCode: sub.plan.code,
+    planName: sub.plan.name,
+    billingCycle: sub.plan.billingCycle,
+    currentPeriodEnd: sub.currentPeriodEnd.toISOString(),
+    graceEndsAt: sub.graceEndsAt?.toISOString() || null,
+    graceDaysRemaining,
+    inGracePeriod: isInGrace && !isReadOnlyLocked,
+    isReadOnlyLocked: hardSuspended,
+    features: effectiveFeatures,
+    limits: effectiveLimits,
+    cachedAt: now.getTime(),
+  };
+
+  supplierEntitlementCache.set(supplierAccountId, res);
+  return res;
+}
+
+export async function requireSupplierFeature(
+  supplierAccountId: number | null | undefined,
+  featureKey: SupplierFeatureKey
+): Promise<{
+  allowed: boolean;
+  entitlements: ResolvedSupplierEntitlements;
+  response?: NextResponse;
+}> {
+  const entitlements = await resolveSupplierEntitlements(supplierAccountId);
+
+  if (entitlements.accountStatus === "suspended" || entitlements.accountStatus === "archived") {
+    const message = `Your distributor account is paused${
+      entitlements.suspensionReason ? `: ${entitlements.suspensionReason}` : ""
+    }. Contact platform support for help.`;
+    return {
+      allowed: false,
+      entitlements,
+      response: NextResponse.json(
+        {
+          success: false,
+          upgradeRequired: false,
+          reason: "SUPPLIER_ACCOUNT_SUSPENDED",
+          featureKey,
+          currentPlanCode: entitlements.planCode,
+          message,
+          error: message,
+        },
+        { status: 403 }
+      ),
+    };
+  }
+
+  if (!entitlements.features[featureKey]) {
+    const message = entitlements.inGracePeriod
+      ? "Your subscription payment is pending. Please renew your plan under Plan & Billing to unlock this feature again."
+      : `This feature is not included in your current '${entitlements.planName}' plan. Please upgrade under Plan & Billing.`;
+
+    return {
+      allowed: false,
+      entitlements,
+      response: NextResponse.json(
+        {
+          success: false,
+          upgradeRequired: true,
+          reason: entitlements.inGracePeriod ? "GRACE_PERIOD_RESTRICTED" : "FEATURE_NOT_IN_PLAN",
+          featureKey,
+          currentPlanCode: entitlements.planCode,
+          message,
+          error: message,
+        },
+        { status: 402 }
+      ),
+    };
+  }
+
+  return { allowed: true, entitlements };
+}
+
+export async function checkSupplierQuota(
+  supplierAccountId: number | null | undefined,
+  resource: SupplierQuotaResourceKey,
+  options?: { incrementBy?: number }
+): Promise<{
+  allowed: boolean;
+  used: number;
+  limit: number;
+  warningHeader: string | null;
+  entitlements: ResolvedSupplierEntitlements;
+  response?: NextResponse;
+}> {
+  const entitlements = await resolveSupplierEntitlements(supplierAccountId);
+  const inc = options?.incrementBy ?? 1;
+  const limit = entitlements.limits[resource];
+
+  if (!supplierAccountId || limit === -1) {
+    return {
+      allowed: true,
+      used: 0,
+      limit: -1,
+      warningHeader: null,
+      entitlements,
+    };
+  }
+
+  const now = new Date();
+  const monthStartUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0));
+
+  let used = 0;
+  switch (resource) {
+    case "maxConnectedStores":
+      used = await prisma.supplier.count({
+        where: { supplierAccountId, connectionStatus: "linked" },
+      });
+      break;
+    case "maxSupplierStaff":
+      used = await prisma.supplierUser.count({
+        where: { supplierAccountId, active: true },
+      });
+      break;
+    case "maxCatalogSkus":
+      used = await prisma.supplierCatalogItem.count({
+        where: { supplierAccountId },
+      });
+      break;
+    case "maxMonthlyOrders":
+      used = await prisma.purchaseOrder.count({
+        where: {
+          supplier: { supplierAccountId },
+          status: { not: "draft" },
+          poDate: { gte: monthStartUtc },
+        },
+      });
+      break;
+    case "maxActiveSchemes":
+      used = await prisma.supplierCatalogItem.count({
+        where: { supplierAccountId, schemeActive: true },
+      });
+      break;
+  }
+
+  const projected = used + inc;
+  const pct = limit > 0 ? Math.min(999, Math.round((projected / limit) * 100)) : 100;
+  const warningHeader = pct >= 80 ? `${pct}% (${used}/${limit} ${resource})` : null;
+
+  if (projected > limit) {
+    const message = `You have reached the limit for this plan (${used}/${limit} used on ${entitlements.planName}). Upgrade your plan under Plan & Billing to increase your limit.`;
+    return {
+      allowed: false,
+      used,
+      limit,
+      warningHeader,
+      entitlements,
+      response: NextResponse.json(
+        {
+          success: false,
+          upgradeRequired: true,
+          reason: "QUOTA_LIMIT_EXCEEDED",
+          resource,
+          currentPlanCode: entitlements.planCode,
+          used,
+          limit,
+          message,
+          error: message,
+        },
+        { status: 402 }
+      ),
+    };
+  }
+
+  return {
+    allowed: true,
+    used,
+    limit,
+    warningHeader,
+    entitlements,
+  };
+}
+
